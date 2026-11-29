@@ -61,7 +61,11 @@ const TablesList = () => {
             ) : tables.length === 0 ? (
                 <Typography sx={{ color: '#888', textAlign: 'center', py: 6 }}>Открытых столов нет</Typography>
             ) : (
-                <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 1.5 }}>
+                <Box sx={{
+                    display: 'grid', gap: 1,
+                    // Two tables per row on phones; wider screens fit as many as possible
+                    gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', sm: 'repeat(auto-fill, minmax(260px, 1fr))' },
+                }}>
                     {tables.map(t => {
                         const closed = t.status === 'closed';
                         const pending = pendingCount(t, 'kitchen') + pendingCount(t, 'bar');
@@ -71,27 +75,25 @@ const TablesList = () => {
                                 onClick={() => navigate(`/orders/${t._id}`)}
                                 onKeyDown={e => e.key === 'Enter' && navigate(`/orders/${t._id}`)}
                                 sx={{
-                                    ...cardSx, p: 1.5, cursor: 'pointer', minHeight: 96,
-                                    display: 'flex', flexDirection: 'column', justifyContent: 'space-between',
+                                    ...cardSx, px: 1.5, py: 1, cursor: 'pointer',
+                                    display: 'flex', alignItems: 'center', gap: 1,
                                     borderColor: closed ? '#2e7d32' : '#3a3a3a',
                                     '&:hover': { borderColor: closed ? '#43a047' : '#666' },
                                 }}
                             >
-                                <Typography sx={{ fontWeight: 'bold', fontSize: '1.25rem', wordBreak: 'break-word' }}>
+                                {/* Single row: name, status; item count and total on wide screens only */}
+                                <Typography noWrap sx={{ fontWeight: 'bold', fontSize: '1.15rem', minWidth: 0 }} title={t.name}>
                                     {t.name}
                                 </Typography>
-                                <Box>
-                                    <Typography variant="body2" sx={{ color: '#ccc' }}>
-                                        {t.items.length} поз. · {money(tableTotal(t))}
-                                    </Typography>
-                                    <Box sx={{ display: 'flex', gap: 0.5, mt: 0.5, flexWrap: 'wrap' }}>
-                                        {closed && <Chip size="small" label="Счёт выставлен" color="success" />}
-                                        {!closed && pending > 0 && (
-                                            <Chip size="small" label={`Не отправлено: ${pending}`}
-                                                  sx={{ backgroundColor: '#5d4037', color: '#fff' }} />
-                                        )}
-                                    </Box>
-                                </Box>
+                                {closed && <Chip size="small" label="счёт" color="success" />}
+                                {!closed && pending > 0 && (
+                                    <Chip size="small" label={`не отпр. ${pending}`} title="Не отправлено на кухню/бар"
+                                          sx={{ backgroundColor: '#5d4037', color: '#fff' }} />
+                                )}
+                                <Typography variant="body2"
+                                            sx={{ color: '#ccc', ml: 'auto', whiteSpace: 'nowrap', display: { xs: 'none', sm: 'block' } }}>
+                                    {t.items.length} поз. · {money(tableTotal(t))}
+                                </Typography>
                             </Box>
                         );
                     })}

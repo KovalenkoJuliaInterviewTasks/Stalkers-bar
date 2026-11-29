@@ -102,7 +102,8 @@ router.get('/tickets', handle(async (req, res) => {
     const tickets = tables.flatMap(t => t.tickets
         .filter(tk => tk.station === station && !tk.done)
         .map(tk => ({ ...tk, tableId: t._id, tableName: t.name })));
-    tickets.sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt));
+    // Newest tickets first
+    tickets.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
     res.json(tickets);
 }));
 
@@ -162,6 +163,18 @@ router.delete('/:id', handle(async (req, res) => {
 
 // ------------------------------------------------------------------ order lines
 
+const normText = (s) => String(s || '').trim().toLowerCase();
+
+// Lines are merged only when the kitchen/bar would prepare them identically:
+// same menu item (or same custom title), variant, price, ice and comment.
+const isSameLine = (a, b) => a.sectionType === b.sectionType
+    && String(a.menuItemId || '') === String(b.menuItemId || '')
+    && (a.sectionType !== 'custom' || normText(a.titleRu) === normText(b.titleRu))
+    && (a.cap || '') === (b.cap || '')
+    && a.price === b.price
+    && Boolean(a.ice) === Boolean(b.ice)
+    && normText(a.comment) === normText(b.comment);
+
 // POST /:id/items — add a line.
 // From the menu: { menuItemId, variant: 1|2|3, qty, ice, comment }
 // Not from the menu: { custom: true, title, price, qty, comment } — always sent to the bar
@@ -200,7 +213,17 @@ router.post('/:id/items', handle(async (req, res) => {
         };
     }
 
-    const { table } = await mutate(req.params.id, (t) => { t.items.push(line); });
+    const { table } = await mutate(req.params.id, (t) => {
+        // The same item with the same variant, ice and comment only increases the quantity.
+        // Units added this way are not sent yet, so the next send carries just them.
+        const same = t.items.find(l => isSameLine(l, line));
+        if (!same) {
+            t.items.push(line);
+            return;
+        }
+        if (same.qty + line.qty > 999) throw new HttpError(400, 'Количество должно быть целым числом от 1 до 999');
+        same.qty += line.qty;
+    });
     res.status(201).json(table);
 }));
 

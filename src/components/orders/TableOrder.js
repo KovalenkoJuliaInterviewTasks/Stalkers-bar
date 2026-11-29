@@ -29,6 +29,10 @@ const LANGS = [
     { value: 'HE', label: 'עברית' },
 ];
 const STATION_LABEL = { kitchen: 'Кухня', bar: 'Бар' };
+const STATION_SHORT = { kitchen: 'кухня', bar: 'бар' };
+
+// Small badge for order lines
+const tinyChipSx = { height: 18, fontSize: '0.7rem', color: '#fff', verticalAlign: 'middle', '& .MuiChip-label': { px: 0.75 } };
 
 const formatTime = (date) => new Date(date).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
 
@@ -144,10 +148,7 @@ const TableOrder = () => {
     const pendingBar = pendingCount(table, 'bar');
 
     const addItem = async (payload) => {
-        const next = await ordersApi.addItem(id, payload);
-        setTable(next);
-        const line = next.items[next.items.length - 1];
-        return `${line.titleRu}${line.cap ? ` ${line.cap}` : ''} × ${line.qty}`;
+        setTable(await ordersApi.addItem(id, payload));
     };
 
     const changeQty = (line, qty) => {
@@ -266,44 +267,44 @@ const TableOrder = () => {
                 {table.items.map((line, idx) => (
                     <Box key={line._id}>
                         {idx > 0 && <Divider sx={{ borderColor: '#333' }} />}
-                        <Box sx={{ p: 1.5, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1 }}>
-                            <Box sx={{ flex: '1 1 200px', minWidth: 0 }}>
-                                <Typography sx={{ fontWeight: 'bold' }}>
+                        {/* Compact row: title with small badges on the left, stepper, total and delete on the right */}
+                        <Box sx={{ px: 1.25, py: 0.5, display: 'flex', alignItems: 'center', gap: 1 }}>
+                            <Box sx={{ flex: 1, minWidth: 0 }}>
+                                <Typography component="div" sx={{ fontWeight: 'bold', fontSize: '0.95rem', lineHeight: 1.3 }}>
                                     {line.titleRu}{line.cap && <span style={{ color: '#aaa', fontWeight: 'normal' }}> {line.cap}</span>}
-                                </Typography>
-                                <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap', mt: 0.5 }}>
-                                    {line.ice && <Chip size="small" label="ЛЁД" sx={{ backgroundColor: '#1565c0', color: '#fff' }} />}
-                                    {line.sectionType === 'custom' && <Chip size="small" label="не из меню" sx={{ backgroundColor: '#424242', color: '#ddd' }} />}
+                                    {line.ice && <Chip size="small" label="ЛЁД" sx={{ ...tinyChipSx, ml: 0.5, backgroundColor: '#1565c0' }} />}
                                     {line.station && (
                                         <Chip
                                             size="small"
+                                            title={line.sentQty >= line.qty ? 'Отправлено' : 'Не отправлено'}
                                             label={line.sentQty >= line.qty
-                                                ? `${STATION_LABEL[line.station]}: отправлено`
-                                                : `${STATION_LABEL[line.station]}: не отправлено ${line.qty - line.sentQty}`}
-                                            sx={{
-                                                backgroundColor: line.sentQty >= line.qty ? '#2e7d32' : '#5d4037',
-                                                color: '#fff',
-                                            }}
+                                                ? `${STATION_SHORT[line.station]} ✓`
+                                                : `${STATION_SHORT[line.station]}: ${line.qty - line.sentQty}`}
+                                            sx={{ ...tinyChipSx, ml: 0.5, backgroundColor: line.sentQty >= line.qty ? '#2e7d32' : '#5d4037' }}
                                         />
                                     )}
-                                </Box>
+                                    {line.sectionType === 'custom' && (
+                                        <Chip size="small" label="не из меню"
+                                              sx={{ ...tinyChipSx, ml: 0.5, backgroundColor: '#424242', display: { xs: 'none', sm: 'inline-flex' } }} />
+                                    )}
+                                </Typography>
                                 {line.comment && (
-                                    <Typography variant="body2" sx={{ color: '#ccc', fontStyle: 'italic', mt: 0.5 }}>
+                                    <Typography sx={{ color: '#ccc', fontStyle: 'italic', fontSize: '0.8rem', lineHeight: 1.25 }}>
                                         {line.comment}
                                     </Typography>
                                 )}
                             </Box>
-                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, ml: 'auto' }}>
-                                <QtyStepper value={line.qty} disabled={closed} onChange={qty => changeQty(line, qty)} />
-                                <Box sx={{ textAlign: 'right', minWidth: 72 }}>
-                                    <Typography sx={{ fontWeight: 'bold' }}>{money(lineTotal(line))}</Typography>
-                                    <Typography variant="caption" sx={{ color: '#888' }}>{money(line.price)} / шт</Typography>
-                                </Box>
-                                <IconButton size="small" sx={{ color: '#e57373' }} disabled={closed || busy}
-                                            onClick={() => removeLine(line)} aria-label="Удалить позицию">
-                                    <DeleteIcon fontSize="small" />
-                                </IconButton>
+                            <QtyStepper size="small" value={line.qty} disabled={closed} onChange={qty => changeQty(line, qty)} />
+                            <Box sx={{ textAlign: 'right', minWidth: 52 }}>
+                                <Typography sx={{ fontWeight: 'bold', fontSize: '0.95rem', whiteSpace: 'nowrap' }}>{money(lineTotal(line))}</Typography>
+                                <Typography sx={{ color: '#888', fontSize: '0.7rem', whiteSpace: 'nowrap' }}>
+                                    {money(line.price)} / шт
+                                </Typography>
                             </Box>
+                            <IconButton size="small" sx={{ color: '#e57373', p: 0.5 }} disabled={closed || busy}
+                                        onClick={() => removeLine(line)} aria-label="Удалить позицию">
+                                <DeleteIcon fontSize="small" />
+                            </IconButton>
                         </Box>
                     </Box>
                 ))}
@@ -314,10 +315,14 @@ const TableOrder = () => {
                 </Box>
             </Box>
 
-            {/* Actions */}
+            {/* Actions: stick to the bottom of the screen so they stay visible with a long order */}
             {!closed && (
-                <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(4, 1fr)' }, gap: 1, mb: 2 }}>
-                    <Button variant="contained" startIcon={<AddIcon />} sx={{ ...primaryBtnSx, gridColumn: { sm: '1 / -1' }, py: 1.25 }}
+                <Box sx={{
+                    display: 'grid', gridTemplateColumns: { xs: 'repeat(2, 1fr)', sm: 'repeat(4, 1fr)' }, gap: 0, mb: 2,
+                    position: 'sticky', bottom: 0, zIndex: 2, backgroundColor: '#1a1a1a',
+                    pt: 1, pb: 'calc(8px + env(safe-area-inset-bottom))',
+                }}>
+                    <Button variant="contained" startIcon={<AddIcon />} sx={{ ...primaryBtnSx, gridColumn: '1 / -1', py: 1.25 }}
                             onClick={() => setAddOpen(true)} disabled={busy}>
                         Добавить позицию
                     </Button>
@@ -419,6 +424,7 @@ const TableOrder = () => {
             )}
 
             <Snackbar
+                anchorOrigin={{ vertical: 'top', horizontal: 'center' }} // the bottom is taken by the action buttons
                 open={Boolean(snack)} autoHideDuration={8000} onClose={() => setSnack(null)}
                 message={snack?.text}
                 action={snack?.action && (
