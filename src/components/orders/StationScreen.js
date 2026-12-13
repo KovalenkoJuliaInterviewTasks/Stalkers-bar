@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Box, Button, CircularProgress, IconButton, Typography } from '@mui/material';
 import PrintIcon from '@mui/icons-material/Print';
 import CheckIcon from '@mui/icons-material/Check';
-import { ordersApi } from './api';
+import { ordersApi, fetchStationStats, money, plural } from './api';
 import { cardSx } from './styles';
 
 const REFRESH_MS = 10000;
@@ -16,8 +16,11 @@ const StationScreen = ({ station }) => {
     const [error, setError] = useState('');
     const knownIds = useRef(null);
     const [freshIds, setFreshIds] = useState(new Set());
+    const [stats, setStats] = useState(null);
 
     const load = useCallback(() => {
+        // The counters are secondary: if they fail, the tickets are still shown
+        fetchStationStats().then(s => setStats(s[station])).catch(() => {});
         ordersApi.tickets(station)
             .then(list => {
                 // Highlight tickets that appeared since the previous refresh
@@ -34,6 +37,7 @@ const StationScreen = ({ station }) => {
     useEffect(() => {
         knownIds.current = null;
         setTickets(null);
+        setStats(null);
         load();
         const timer = setInterval(load, REFRESH_MS);
         return () => clearInterval(timer);
@@ -108,6 +112,21 @@ const StationScreen = ({ station }) => {
                             </Box>
                         </Box>
                     ))}
+                </Box>
+            )}
+
+            {/* Day counters, pinned to the bottom of the screen */}
+            {stats && (
+                <Box sx={{
+                    position: 'sticky', bottom: 0, zIndex: 2, mt: 2,
+                    backgroundColor: '#1a1a1a', borderTop: '1px solid #3a3a3a',
+                    py: 1, pb: 'calc(8px + env(safe-area-inset-bottom))',
+                    display: 'flex', flexWrap: 'wrap', columnGap: 1, rowGap: 0.25, justifyContent: 'center',
+                }}>
+                    <Typography sx={{ fontWeight: 'bold' }}>
+                        Сегодня: {stats.tickets} {plural(stats.tickets, ['заказ', 'заказа', 'заказов'])} · {money(stats.sum)}
+                    </Typography>
+                    <Typography sx={{ color: '#aaa' }}>· в работе {tickets?.length ?? 0}</Typography>
                 </Box>
             )}
         </Box>

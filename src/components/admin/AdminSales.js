@@ -3,6 +3,7 @@ import {
     Alert, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle,
     Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography,
 } from '@mui/material';
+import AdminAnalytics from './AdminAnalytics';
 
 const API_URL = process.env.REACT_APP_API_URL || '';
 
@@ -97,7 +98,7 @@ const AdminSales = () => {
                     <Box>
                         <Typography variant="h6" sx={{ fontWeight: 'bold' }}>Текущий день</Typography>
                         <Typography variant="body2" sx={{ color: '#aaa' }}>
-                            {current ? `Первый оплаченный счёт: ${formatDateTime(current.openedAt)}` : 'Оплаченных счетов пока нет'}
+                            {current ? `День начат: ${formatDateTime(current.openedAt)}` : 'Счетов и заказов пока нет'}
                         </Typography>
                     </Box>
                     <Button variant="contained" disabled={!current || busy} onClick={() => setConfirmOpen(true)}
@@ -112,6 +113,8 @@ const AdminSales = () => {
                     <Stat label="Счетов" value={current?.bills || 0} />
                 </Box>
             </Box>
+
+            <AdminAnalytics />
 
             {/* Closed days */}
             <Typography variant="h6" sx={{ fontWeight: 'bold', mb: 1 }}>Закрытые дни</Typography>
@@ -165,7 +168,7 @@ const AdminSales = () => {
                 <DialogContent>
                     <Typography sx={{ color: '#ccc' }}>
                         Итог дня ({money(current?.total)}, счетов: {current?.bills || 0}) будет сохранён.
-                        Следующие оплаченные счета пойдут в новый день.
+                        Следующие оплаченные счета и счётчики заказов кухни и бара пойдут в новый день.
                     </Typography>
                 </DialogContent>
                 <DialogActions>

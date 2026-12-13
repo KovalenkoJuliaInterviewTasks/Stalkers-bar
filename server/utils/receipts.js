@@ -174,4 +174,26 @@ const renderTicket = (table, ticket, paper = '58') => {
     return page({ title, lang: 'RU', paper, body });
 };
 
-module.exports = { renderBill, renderTicket, tableTotal, PAPER };
+const ROLE_TITLE = { kitchen: 'кухня', bar: 'бар', bills: 'счета' };
+
+// Test receipt from /orders/printers: checks the connection, paper width,
+// Cyrillic, Hebrew, the logo and the cutter.
+const renderTest = (printer, paper = '58') => {
+    const roles = (printer.roles || []).map(r => ROLE_TITLE[r]).join(', ') || 'ничего (роли не выбраны)';
+    const body = `${LOGO_SRC ? `<div class="center"><img class="logo" src="${LOGO_SRC}" alt=""></div>` : ''}
+<div class="center big">Пробная печать</div>
+<hr>
+<div>Принтер: <b>${escapeHtml(printer.name)}</b></div>
+<div>Компьютер: ${escapeHtml(printer.computer || '—')}</div>
+<div>Печатает: ${escapeHtml(roles)}</div>
+<div>Лента: ${escapeHtml(paper)} мм</div>
+<div class="muted">${escapeHtml(formatDate(new Date(), 'RU'))}</div>
+<hr>
+<div>English: Stalkers Social Club</div>
+<div dir="rtl">עברית: תודה רבה!</div>
+<div>Кириллица: Ёжик съел щи ₪</div>
+<hr>`;
+    return page({ title: `Пробная печать — ${printer.name}`, lang: 'RU', paper, body });
+};
+
+module.exports = { renderBill, renderTicket, renderTest, tableTotal, PAPER };

@@ -38,10 +38,11 @@ const sendTcp = ({ host, port = 9100 }, data) => new Promise((resolve, reject) =
     socket.on('close', (hadError) => { if (!hadError) resolve(); });
 });
 
-// macOS / Linux: printer installed in the system (USB or Bluetooth), raw printing
-const sendCups = ({ name }, data) => {
-    if (!name) throw new Error('Не указано имя принтера (name)');
-    return withTempFile(data, file => run('lp', ['-d', name, '-o', 'raw', file]));
+// macOS / Linux: printer installed in the system (USB or Bluetooth), raw printing.
+// queue — the system printer name (lpstat -p).
+const sendCups = ({ queue }, data) => {
+    if (!queue) throw new Error('Не указано имя принтера в системе');
+    return withTempFile(data, file => run('lp', ['-d', queue, '-o', 'raw', file]));
 };
 
 // Windows: printer installed in the system and shared under the name `share`.

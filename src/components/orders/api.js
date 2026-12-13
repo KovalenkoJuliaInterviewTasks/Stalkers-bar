@@ -52,6 +52,23 @@ export const printApi = {
     dismiss: (jobId) => printRequest(`/jobs/${jobId}`, 'DELETE'),
 };
 
+// Ticket counters of the current business day: { kitchen: { tickets, sum }, bar: { ... } }
+export const fetchStationStats = async () => {
+    const res = await fetch(`${API_URL}/api/sales/stations`);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `Ошибка ${res.status}`);
+    return data;
+};
+
+// Russian plural: plural(5, ['заказ', 'заказа', 'заказов']) → 'заказов'
+export const plural = (n, [one, few, many]) => {
+    const n10 = n % 10;
+    const n100 = n % 100;
+    if (n10 === 1 && n100 !== 11) return one;
+    if (n10 >= 2 && n10 <= 4 && (n100 < 12 || n100 > 14)) return few;
+    return many;
+};
+
 export const fetchMenu = async () => {
     const types = ['bar', 'food', 'dessert'];
     const results = await Promise.all(types.map(type =>

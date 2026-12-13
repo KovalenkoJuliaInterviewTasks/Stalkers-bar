@@ -1,12 +1,14 @@
 const mongoose = require('mongoose');
 
-// Print job for the print-agent running on the bar computer.
+// Print job for the print-agent.
 // role — which printer must print it: kitchen, bar or bills.
+// printerId — set only for test receipts that go to one specific printer.
 const printJobSchema = new mongoose.Schema({
-    role: { type: String, enum: ['kitchen', 'bar', 'bills'], required: true },
-    kind: { type: String, enum: ['ticket', 'bill'], required: true },
-    tableId: { type: mongoose.Schema.Types.ObjectId, required: true, index: true },
+    role: { type: String, enum: ['kitchen', 'bar', 'bills', null], default: null },
+    kind: { type: String, enum: ['ticket', 'bill', 'test'], required: true },
+    tableId: { type: mongoose.Schema.Types.ObjectId, default: null, index: true },
     ticketId: { type: mongoose.Schema.Types.ObjectId, default: null },
+    printerId: { type: mongoose.Schema.Types.ObjectId, default: null },
     label: String, // shown in the problems list, e.g. "Кухня №2 — стол 5"
     status: {
         type: String,
@@ -18,6 +20,7 @@ const printJobSchema = new mongoose.Schema({
     queuedAt: { type: Date, default: Date.now },   // job expiry is counted from this time
     nextTryAt: { type: Date, default: Date.now },
     claimedAt: Date,
+    claimedBy: { type: mongoose.Schema.Types.ObjectId, default: null }, // printer that took the job
     printedAt: Date,
     printerName: String,
     error: String,

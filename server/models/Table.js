@@ -21,6 +21,7 @@ const ticketLineSchema = new mongoose.Schema({
     title: String,
     cap: String,
     qty: Number,
+    price: Number, // unit price, for the station counters; not printed
     ice: Boolean,
     comment: String,
 }, { _id: false });

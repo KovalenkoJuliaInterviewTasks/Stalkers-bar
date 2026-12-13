@@ -3,6 +3,7 @@ import {
     Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Typography,
 } from '@mui/material';
 import PrintIcon from '@mui/icons-material/Print';
+import { Link } from 'react-router-dom';
 import { printApi } from './api';
 import { dialogPaperSx, primaryBtnSx } from './styles';
 
@@ -92,6 +93,9 @@ const PrinterStatus = () => {
                     ))}
                 </DialogContent>
                 <DialogActions>
+                    <Button component={Link} to="/orders/printers" onClick={() => setOpen(false)} sx={{ color: '#aaa', mr: 'auto' }}>
+                        Настройки принтеров
+                    </Button>
                     <Button onClick={() => setOpen(false)} sx={{ color: '#fff' }}>Закрыть</Button>
                 </DialogActions>
             </Dialog>

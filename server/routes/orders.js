@@ -8,7 +8,7 @@ const MenuSection = require('../models/MenuSection');
 const PrintJob = require('../models/PrintJob');
 const { renderBill, renderTicket, tableTotal, PAPER } = require('../utils/receipts');
 const { enqueueTicket, enqueueBill, paperForRole } = require('../utils/printQueue');
-const { addPaidTable } = require('./sales');
+const { addPaidTable, addStationTicket } = require('./sales');
 
 const BILLS_DIR = path.join(__dirname, '..', 'bills');
 const LANGS = ['RU', 'EN', 'HE'];
@@ -234,14 +234,28 @@ const pushCancelTicket = (t, line, qty) => {
         station: line.station, number, cancel: true,
         items: [{
             title: line.titleRu || line.titleEn || line.titleHe,
-            cap: line.cap, qty, ice: line.ice, comment: line.comment,
+            cap: line.cap, qty, price: line.price, ice: line.ice, comment: line.comment,
         }],
     });
     return t.tickets[t.tickets.length - 1]._id;
 };
 
+// Count a new ticket in the day's station counters. A failure here must not
+// break sending: the ticket is already saved, so it is only logged.
+const countTicket = async (ticket) => {
+    const value = ticket.items.reduce((s, i) => s + (i.price || 0) * i.qty, 0);
+    try {
+        await addStationTicket(ticket.station, ticket.cancel ? -value : value);
+    } catch (err) {
+        console.error('Не удалось учесть заказ в счётчиках дня:', err);
+    }
+};
+
 const enqueueCancel = async (table, ticketId) => {
-    if (ticketId) await enqueueTicket(table, table.tickets.id(ticketId));
+    if (!ticketId) return;
+    const ticket = table.tickets.id(ticketId);
+    await countTicket(ticket);
+    await enqueueTicket(table, ticket);
 };
 
 // PATCH /:id/items/:lineId — change { qty?, comment?, ice?, cancelSent? }.
@@ -359,15 +373,17 @@ router.post('/:id/send', handle(async (req, res) => {
             station, number,
             items: lines.map(l => ({
                 title: l.titleRu || l.titleEn || l.titleHe,
-                cap: l.cap, qty: l.qty - l.sentQty, ice: l.ice, comment: l.comment,
+                cap: l.cap, qty: l.qty - l.sentQty, price: l.price, ice: l.ice, comment: l.comment,
             })),
         });
         lines.forEach(l => { l.sentQty = l.qty; });
         return t.tickets[t.tickets.length - 1]._id;
     }, { requireOpen: false });
 
+    const ticket = table.tickets.id(ticketId);
+    await countTicket(ticket);
     // Job for the kitchen/bar printer — print-agent will pick it up
-    await enqueueTicket(table, table.tickets.id(ticketId));
+    await enqueueTicket(table, ticket);
     res.status(201).json({ table, ticketId });
 }));
 
