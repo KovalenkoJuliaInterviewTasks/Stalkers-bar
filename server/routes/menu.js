@@ -1,6 +1,27 @@
 const express = require('express');
 const router = express.Router();
 const MenuSection = require('../models/MenuSection');
+const { buildMenuPdf } = require('../utils/menuPdf');
+
+// GET /pdf?lang=RU|EN|HE&style=design|plain — the whole current menu as an A4 PDF
+// download: 'design' in the site's style, 'plain' as simple tables for staff use.
+// Built on every request, so it always matches the menu at that moment.
+// Registered before /:type, otherwise "pdf" would be taken for a menu type.
+router.get('/pdf', async (req, res) => {
+    try {
+        const sections = await MenuSection.find().sort('order').lean();
+        const byType = {};
+        for (const s of sections) (byType[s.type] ||= []).push(s);
+        const { doc, fileName } = buildMenuPdf(byType,
+            String(req.query.lang || 'RU').toUpperCase(), String(req.query.style || 'design').toLowerCase());
+        res.setHeader('Content-Type', 'application/pdf');
+        res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
+        res.setHeader('Cache-Control', 'no-store');
+        doc.pipe(res);
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
 
 router.get('/:type', async (req, res) => {
     try {

@@ -36,6 +36,8 @@ export const ordersApi = {
 };
 
 export const billUrl = (id) => `${BASE}/${id}/bill?print=1`;
+// The current menu as an A4 PDF, built by the server at the moment of download
+export const menuPdfUrl = (lang, style = 'design') => `${API_URL}/api/menu/pdf?lang=${lang}&style=${style}`;
 export const ticketUrl = (id, ticketId) => `${BASE}/${id}/tickets/${ticketId}?print=1`;
 
 const PRINT_BASE = `${API_URL}/api/print`;

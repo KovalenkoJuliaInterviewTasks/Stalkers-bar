@@ -7,6 +7,7 @@ import AddIcon from '@mui/icons-material/Add';
 import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
 import PrintIcon from '@mui/icons-material/Print';
+import MenuPdfButton from './MenuPdfButton';
 
 const API = `${process.env.REACT_APP_API_URL || ''}/api/print`;
 const REFRESH_MS = 5000;
@@ -242,6 +243,18 @@ const PrintersPage = () => {
                     На сервере не задан PRINT_AGENT_TOKEN — программа печати не сможет подключиться.
                 </Alert>
             )}
+
+            {/* Menu as an A4 PDF, printed from any computer (not through the print program) */}
+            <Box sx={{ ...boxSx, p: 2, mb: 2 }}>
+                <Typography sx={{ fontWeight: 'bold', mb: 0.5 }}>Меню для печати (A4)</Typography>
+                <Typography variant="body2" sx={{ color: '#aaa', mb: 1.5 }}>
+                    Файл собирается из текущего меню в момент скачивания. Выберите язык и распечатайте PDF.
+                </Typography>
+                <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap' }}>
+                    <MenuPdfButton variant="design" label="Меню с оформлением" />
+                    <MenuPdfButton variant="plain" label="Меню таблицей (для персонала)" />
+                </Box>
+            </Box>
 
             {/* Computers running the print program */}
             <Box sx={{ ...boxSx, p: 2, mb: 2 }}>

@@ -20,7 +20,9 @@ const OrdersLayout = () => {
             <Box sx={{ backgroundColor: '#0d0d0d', borderBottom: '1px solid #3a3a3a', px: { xs: 2, sm: 3 }, pt: 2 }}>
                 <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2, flexWrap: 'wrap' }}>
                     <Typography variant="h5" sx={{ fontWeight: 'bold' }}>Заказы</Typography>
-                    <PrinterStatus />
+                    <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap' }}>
+                        <PrinterStatus />
+                    </Box>
                 </Box>
                 <Tabs
                     value={tab}
