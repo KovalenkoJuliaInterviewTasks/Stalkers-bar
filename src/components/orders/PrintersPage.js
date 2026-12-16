@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
     Alert, Autocomplete, Box, Button, Checkbox, Chip, CircularProgress, Dialog, DialogActions, DialogContent,
     DialogTitle, FormControlLabel, IconButton, MenuItem, Switch, TextField, ToggleButton, ToggleButtonGroup, Typography,
@@ -98,12 +98,19 @@ const PrinterDialog = ({ open, initial, computers, onClose, onSaved }) => {
     const [error, setError] = useState('');
     const [busy, setBusy] = useState(false);
 
+    // The page refreshes every 5 s and passes a new computers array each time, so the
+    // list is read through a ref: the form must be filled only when the dialog opens,
+    // otherwise every refresh wiped what the user had typed.
+    const computersRef = useRef(computers);
+    computersRef.current = computers;
+
     useEffect(() => {
         if (!open) return;
-        const base = initial || { ...EMPTY, computer: computers.length === 1 ? computers[0] : '' };
+        const list = computersRef.current;
+        const base = initial || { ...EMPTY, computer: list.length === 1 ? list[0] : '' };
         setForm({ ...EMPTY, ...base, connection: { ...EMPTY.connection, ...(base.connection || {}) } });
         setError('');
-    }, [open, initial, computers]);
+    }, [open, initial]);
 
     const set = (patch) => setForm(f => ({ ...f, ...patch }));
     const setConn = (patch) => setForm(f => ({ ...f, connection: { ...f.connection, ...patch } }));
