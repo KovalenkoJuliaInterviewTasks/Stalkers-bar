@@ -1,6 +1,6 @@
 {
   "name": "stalkers-print-agent",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "description": "Программа-посредник: забирает задания печати с сервера и печатает их на термопринтерах",
   "main": "agent.js",
@@ -12,7 +12,6 @@
     "node": ">=18"
   },
   "dependencies": {
-    "pngjs": "^7.0.0",
-    "puppeteer": "^24.43.1"
+    "pngjs": "^7.0.0"
   }
 }

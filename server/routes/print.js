@@ -6,6 +6,7 @@ const PrintJob = require('../models/PrintJob');
 const Printer = require('../models/Printer');
 const Table = require('../models/Table');
 const { renderBill, renderTicket, renderTest } = require('../utils/receipts');
+const { billPng, ticketPng, testPng } = require('../utils/receiptImage');
 const {
     agentState, touchAgent, touchComputer, isOnline, onlinePrinters,
 } = require('../utils/printQueue');
@@ -55,17 +56,21 @@ const agentView = (p) => ({
     _id: p._id, name: p.name, roles: p.roles, paper: p.paper, cut: p.cut, connection: p.connection,
 });
 
-// Build the HTML for a job. null — the job is no longer needed (table deleted, bill withdrawn).
+// Build a job's receipt: png — the image drawn on the server, printed by the agent
+// as is (no browser needed); html — the same receipt for print-agent versions that
+// still render it with Chrome. null — the job is no longer needed (table deleted,
+// bill withdrawn).
 const renderJob = async (job, printer, paper) => {
-    if (job.kind === 'test') return renderTest(printer, paper);
+    const both = async (png, html) => ({ png: (await png).toString('base64'), html });
+    if (job.kind === 'test') return both(testPng(printer, paper), renderTest(printer, paper));
     const table = await Table.findById(job.tableId);
     if (!table) return null;
     if (job.kind === 'bill') {
         if (table.status !== 'closed') return null;
-        return renderBill(table, table.lang, paper);
+        return both(billPng(table, table.lang, paper), renderBill(table, table.lang, paper));
     }
     const ticket = table.tickets.id(job.ticketId);
-    return ticket ? renderTicket(table, ticket, paper) : null;
+    return ticket ? both(ticketPng(table, ticket, paper), renderTicket(table, ticket, paper)) : null;
 };
 
 // POST /agent/config { computer } — printers this computer must serve.
@@ -88,7 +93,7 @@ const resolvePrinter = async (body) => {
 };
 
 // POST /agent/claim { printerId } — take the next job for a printer.
-// Response: { job, html }, or 204 when there is nothing to print.
+// Response: { job, png, html } (png in base64), or 204 when there is nothing to print.
 router.post('/agent/claim', requireAgent, handle(async (req, res) => {
     const printer = await resolvePrinter(req.body);
     if (!printer) return res.status(204).end(); // deleted or turned off — the agent drops it on the next settings check
@@ -119,13 +124,22 @@ router.post('/agent/claim', requireAgent, handle(async (req, res) => {
         );
         if (!job) return res.status(204).end();
 
-        const html = await renderJob(job, printer, printer.paper);
-        if (html) return res.json({ job: { _id: job._id, label: job.label, kind: job.kind }, html });
+        const receipt = await renderJob(job, printer, printer.paper);
+        if (receipt) return res.json({ job: { _id: job._id, label: job.label, kind: job.kind }, ...receipt });
 
         job.status = 'cancelled';
         await job.save();
     }
     res.status(204).end();
+}));
+
+// POST /agent/test { printerId } — a test receipt for `node agent.js --test`:
+// printed right away by the agent, without the job queue. Response: { png }.
+router.post('/agent/test', requireAgent, handle(async (req, res) => {
+    const printer = await resolvePrinter(req.body);
+    if (!printer) throw new HttpError(404, 'Принтер не найден или выключен на сайте');
+    const png = await testPng(printer, printer.paper);
+    res.json({ png: png.toString('base64') });
 }));
 
 // POST /agent/jobs/:id/done

@@ -1,7 +1,8 @@
 // Stalkers Social Club print-agent.
 // Printers are set up on the orders page (/orders/printers). Every few seconds
 // the agent fetches the printers assigned to this computer, asks the server for new
-// jobs for each of them, renders the receipt and sends it to the printer.
+// jobs for each of them and sends the receipt to the printer. The server sends each
+// receipt as a ready image, so no browser is needed here.
 // Settings changes apply on the fly, without restarting.
 //
 //   node agent.js                 — run
@@ -11,7 +12,6 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { renderPng, closeBrowser } = require('./render');
 const { buildJob } = require('./escpos');
 const { send } = require('./transports');
 
@@ -51,8 +51,10 @@ const loadConfig = () => {
 
 // ------------------------------------------------------------------ printing
 
-const printHtml = async (cfg, printer, html, name) => {
-    const png = await renderPng(html, printer.paper, cfg.chromePath);
+// pngBase64 — the receipt image from the server, already as wide as the paper
+const printPng = async (printer, pngBase64, name) => {
+    if (!pngBase64) throw new Error('Сервер не прислал картинку чека — обновите сервер сайта');
+    const png = Buffer.from(pngBase64, 'base64');
     const data = buildJob(png, { paper: printer.paper, cut: printer.cut !== false });
     await send(printer.connection, data, { png, name });
 };
@@ -90,7 +92,7 @@ const printerLoop = async (cfg, entry) => {
             if (offline) { log('Связь с сервером восстановлена'); offline = false; }
             if (!claimed) { await sleep(cfg.pollSeconds * 1000); continue; }
             job = claimed.job;
-            await printHtml(cfg, printer, claimed.html, job.kind);
+            await printPng(printer, claimed.png, job.kind);
             await api(cfg, `/agent/jobs/${job._id}/done`);
             log(`[${printer.name}] напечатано: ${job.label}`);
         } catch (err) {
@@ -155,21 +157,6 @@ const runManaged = async (cfg) => {
 
 // ------------------------------------------------------------------ test print
 
-const testHtml = (printer) => `<!doctype html><html lang="ru"><head><meta charset="utf-8"><style>
-  body { width: ${printer.paper === '80' ? '72mm' : '48mm'}; margin: 0 auto; padding: 2mm 0 4mm;
-         font: ${printer.paper === '80' ? '13px' : '12px'}/1.35 Arial, sans-serif; color: #000; background: #fff; }
-  h1 { font-size: 1.5em; text-align: center; margin: 0 0 2mm; } hr { border: 0; border-top: 1px dashed #000; }
-  .bar { height: 4mm; background: repeating-linear-gradient(90deg, #000 0 2mm, #fff 2mm 4mm); }
-</style></head><body>
-  <h1>Пробная печать</h1>
-  <div>Принтер: <b>${printer.name}</b></div>
-  <div>Печатает: ${printer.roles.map(r => ROLE_LABEL[r]).join(', ') || 'ничего'}</div>
-  <div>Лента: ${printer.paper} мм</div>
-  <div>${new Date().toLocaleString('ru-RU')}</div>
-  <hr><div>English: Stalkers Social Club</div><div dir="rtl">עברית: תודה רבה!</div>
-  <div>Кириллица: Ёжик съел щи ₪</div><hr><div class="bar"></div>
-</body></html>`;
-
 const runTest = async (cfg, only) => {
     const { printers: all } = await api(cfg, '/agent/config', { computer: cfg.computer });
     const printers = all.filter(p => !only || p.name === only);
@@ -180,14 +167,14 @@ const runTest = async (cfg, only) => {
     }
     for (const p of printers) {
         try {
-            await printHtml(cfg, p, testHtml(p), 'test');
+            const { png } = await api(cfg, '/agent/test', { printerId: p._id });
+            await printPng(p, png, 'test');
             log(`[${p.name}] пробный чек отправлен`);
         } catch (err) {
             log(`[${p.name}] ошибка: ${err.message}`);
             process.exitCode = 1;
         }
     }
-    await closeBrowser();
 };
 
 // ------------------------------------------------------------------ startup
@@ -198,16 +185,14 @@ const main = async () => {
         const only = argValue('--test');
         return runTest(cfg, only && !only.startsWith('--') ? only : undefined);
     }
+    log(`Программа печати ${require('./package.json').version} — чеки приходят с сервера готовыми, браузер не нужен`);
     log(`Сервер: ${cfg.server}`);
     log(`Компьютер: «${cfg.computer}». Принтеры настраиваются на сайте: /orders/printers`);
     log('Жду заданий… (Ctrl+C — выход)');
     await runManaged(cfg);
 };
 
-const shutdown = async () => {
-    await closeBrowser();
-    process.exit(0);
-};
+const shutdown = () => process.exit(0);
 process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);
 

@@ -97,7 +97,7 @@ Copy the `print-agent` folder to a permanent location:
 
 ### 2.3. Install the program
 
-Run the command below and wait until it finishes (a few minutes, about 150 MB is downloaded):
+Run the command below and wait until it finishes (usually under a minute):
 
 ```
 npm install
@@ -105,8 +105,7 @@ npm install
 
 There must be no errors (`ERR!`). Warnings (`WARN`) can be ignored.
 
-> Install under the same user account the program will run under.
-> The program downloads its own Chrome into the user's folder; another user won't have it.
+> The program needs no browser: receipts come from the website's server as ready images.
 
 ### 2.4. macOS only: allow the start script to run
 
@@ -242,6 +241,7 @@ Double-click `start-mac.command` in the `print-agent` folder. Terminal opens.
 A window with messages opens:
 
 ```
+12:00:01 Программа печати 2.0.0 — чеки приходят с сервера готовыми, браузер не нужен
 12:00:01 Сервер: https://stalkers-bar.onrender.com
 12:00:01 Компьютер: «Бар». Принтеры настраиваются на сайте: /orders/printers
 12:00:01 Жду заданий… (Ctrl+C — выход)
@@ -335,6 +335,18 @@ Typical setup: printer «Бар» prints **Bar + Bills**, printer «Кухня»
   save and tap «Пробная печать» (Test print).
 - **To stop the program:** close its window (on a Mac, the Terminal window — confirm "Terminate").
 
+### Updating the print program
+
+When the website owner sends a new version (an archive with the `print-agent` folder):
+
+1. Close the print program window.
+2. Put your `config.json` from the old `print-agent` folder aside.
+3. Delete the old `print-agent` folder and unpack the new one in its place.
+4. Put `config.json` back into the new folder.
+5. Open the command line in the folder (step 2.2) and run `npm install`.
+6. Start the program (step 5). The first line in its window shows the new version number.
+7. On the website, in «Принтеры» (Printers), press «Пробная печать» (Test print) on every printer.
+
 ---
 
 ## 9. Troubleshooting
@@ -353,18 +365,13 @@ Look at the messages in the print program window and on the printer card on the 
 | `Для компьютера «…» нет принтеров` (no printers for this computer) | There are no printers for this computer on the website, or they are disabled. The printer's «Компьютер» (Computer) field must match `computer` in `config.json` exactly |
 | Website shows «Программа печати пока не подключалась» (the print program hasn't connected yet) | The program is not running or can't reach the website. Check the messages in its window |
 | `Принтер 192.168.… недоступен — выключен или не в сети` (printer unreachable — off or not on the network) | The printer is off, out of paper, unplugged, or its IP changed. Check `ping`, print a self-test and compare the IP (step 4.1). On a Mac, also see "Local Network" below |
-| `Could not find Chrome` | The program was installed under another user, or the installation was interrupted. Run `npm install` again in the `print-agent` folder. Or set the path to an installed Google Chrome in `config.json` (see below) |
+| `Could not find Chrome` | This is the old print program (1.x), which needed Chrome. Install the new version from the website owner's archive (replace the whole `print-agent` folder, keep `config.json`) and run `npm install`. On start the new version shows «Программа печати 2.0.0» |
+| `Сервер не прислал картинку чека — обновите сервер сайта` (the server sent no receipt image — update the website server) | The print program is newer than the website server. Contact the website owner |
 | Garbage characters or blank paper | The printer doesn't support ESC/POS, or the driver alters the data. Windows: "Generic / Text Only" driver (step 4.2). macOS: Generic PostScript Printer (step 4.3) |
 | Receipt too narrow or cut off on the right | Wrong paper width. Change 58/80 mm in the printer settings on the website |
 | Paper is not cut | No auto-cutter, or «Отрезать ленту» (Cut paper) is off in the printer settings |
 | Receipts come out on the wrong printer | Check the «Кухня / Бар / Счета» buttons on the printer cards. If two printers share a role, each receipt prints once but on either of them — keep each role on one printer |
 | Indicator is red but printers work | Old unprinted receipts are still in the list. Open the indicator and tap «Убрать» (Dismiss) |
-
-Path to an installed Google Chrome for `config.json` (add the line before the last `}`
-and put a comma at the end of the previous line):
-
-- Windows: `"chromePath": "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe"` (note the double `\\`)
-- macOS: `"chromePath": "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"`
 
 ### Windows only
 

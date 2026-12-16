@@ -1,7 +1,8 @@
-// HTML templates for thermal receipt printers (58 mm or 80 mm paper).
-// Normally print-agent renders them to an image and prints it. As a fallback a
-// page opened with ?print=1 calls window.print() itself; in the browser print
-// dialog pick the thermal printer and margins "None".
+// HTML templates for receipts (58 mm or 80 mm paper), used to view and print a bill
+// or a ticket from the site in a browser: a page opened with ?print=1 calls
+// window.print() itself; in the browser print dialog pick the thermal printer and
+// margins "None". Printers served by print-agent get an image drawn on the server
+// instead (receiptImage.js), with the same layout.
 
 const fs = require('fs');
 const path = require('path');
@@ -196,4 +197,8 @@ const renderTest = (printer, paper = '58') => {
     return page({ title: `Пробная печать — ${printer.name}`, lang: 'RU', paper, body });
 };
 
-module.exports = { renderBill, renderTicket, renderTest, tableTotal, PAPER };
+module.exports = {
+    renderBill, renderTicket, renderTest, tableTotal, PAPER,
+    // shared with receiptImage.js
+    groupForBill, formatDate, money, TEXT, STATION_TITLE, ROLE_TITLE,
+};

@@ -1,6 +1,6 @@
 // Converts a receipt image to ESC/POS commands for a thermal printer.
 // We print a raster image (GS v 0), so the printer needs no Cyrillic or Hebrew
-// code pages: everything is already drawn by the browser.
+// code pages: everything is already drawn on the server.
 const { PNG } = require('pngjs');
 
 const ESC = 0x1b;

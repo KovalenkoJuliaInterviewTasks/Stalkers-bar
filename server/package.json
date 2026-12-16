@@ -8,6 +8,7 @@
     "seed": "node seed.js"
   },
   "dependencies": {
+    "@napi-rs/canvas": "^1.2.1",
     "bidi-js": "^1.1.0",
     "cloudinary": "^2.10.0",
     "cors": "^2.8.5",
