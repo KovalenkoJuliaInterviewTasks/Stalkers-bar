@@ -28,6 +28,52 @@ const getLogo = () => {
     return logoPromise;
 };
 
+// The logo has large black areas and grey details. A thermal printer has only black
+// dots, and print-agent turns every pixel darker than the middle into black, so the
+// logo came out as a black blob. It is drawn here already as black-and-white dots
+// (Floyd–Steinberg dithering), exactly at the printed size, and lighter: black
+// areas become a dot pattern, and the curve keeps light details (skull, mask) clear.
+const LOGO_INK = 0.62;   // how dark pure black prints, 0..1
+const LOGO_CURVE = 1.8;  // > 1 lightens greys more than black, keeping details contrasted
+
+const ditheredLogos = new Map(); // "w×h" -> canvas
+const ditheredLogo = (logo, w, h) => {
+    const key = `${w}x${h}`;
+    if (ditheredLogos.has(key)) return ditheredLogos.get(key);
+    const canvas = createCanvas(w, h);
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(logo, 0, 0, w, h);
+    const img = ctx.getImageData(0, 0, w, h);
+    const d = img.data;
+    // Grey level of every pixel, lightened: 0 = white, 1 = black ink
+    const ink = new Float32Array(w * h);
+    for (let i = 0; i < w * h; i++) {
+        const lum = (0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2]) / 255;
+        ink[i] = LOGO_INK * Math.pow(1 - lum, LOGO_CURVE);
+    }
+    for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+            const i = y * w + x;
+            const on = ink[i] >= 0.5;
+            const err = ink[i] - (on ? 1 : 0);
+            if (x + 1 < w) ink[i + 1] += err * 7 / 16;
+            if (y + 1 < h) {
+                if (x > 0) ink[i + w - 1] += err * 3 / 16;
+                ink[i + w] += err * 5 / 16;
+                if (x + 1 < w) ink[i + w + 1] += err * 1 / 16;
+            }
+            const v = on ? 0 : 255;
+            d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = v;
+            d[i * 4 + 3] = 255;
+        }
+    }
+    ctx.putImageData(img, 0, 0);
+    ditheredLogos.set(key, canvas);
+    return canvas;
+};
+
 // 203 dpi printer: 8 dots per mm; CSS px of the HTML templates are 96 per inch
 const MM = 8;
 const PX = 203 / 96;
@@ -121,9 +167,10 @@ const renderBlocks = async (blocks, { paper = '58', rtl = false } = {}) => {
                 y += b.h;
             } else if (b.type === 'logo') {
                 if (!logo) continue;
-                const w = width * 0.6;
-                const h = w * (logo.height / logo.width);
-                ops.push({ kind: 'image', x: x0 + (width - w) / 2, y, w, h });
+                // Whole pixels: the dithered dots must land on printer dots one to one
+                const w = Math.round(width * 0.6);
+                const h = Math.round(w * (logo.height / logo.width));
+                ops.push({ kind: 'image', x: Math.round(x0 + (width - w) / 2), y: Math.round(y), w, h });
                 y += h + 1.5 * MM;
             } else if (b.type === 'hr') {
                 y += 2 * MM;
@@ -180,7 +227,7 @@ const renderBlocks = async (blocks, { paper = '58', rtl = false } = {}) => {
 
     for (const op of ops) {
         if (op.kind === 'image') {
-            ctx.drawImage(logo, op.x, op.y, op.w, op.h);
+            ctx.drawImage(ditheredLogo(logo, op.w, op.h), op.x, op.y);
         } else if (op.kind === 'dash') {
             ctx.save();
             ctx.lineWidth = 2;

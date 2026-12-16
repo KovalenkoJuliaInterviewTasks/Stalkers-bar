@@ -39,6 +39,9 @@ const loadConfig = () => {
     const errors = [];
     if (!cfg.server) errors.push('server — адрес сервера сайта: https://stalkers-bar.onrender.com');
     if (!cfg.token) errors.push('token — тот же, что PRINT_AGENT_TOKEN на сервере');
+    // The token goes into an HTTP header, which allows only Latin characters; a
+    // non-Latin token is almost always the untouched placeholder from config.example.json
+    else if (/[^\x21-\x7e]/.test(cfg.token)) errors.push('token — вставьте настоящий токен от владельца сайта (латиницей, без пробелов и кавычек внутри)');
     if (errors.length) {
         console.error(`Ошибки в ${file}:\n  - ${errors.join('\n  - ')}`);
         process.exit(1);
