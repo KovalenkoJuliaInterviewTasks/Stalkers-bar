@@ -26,14 +26,17 @@ const PAPER = {
 const TEXT = {
     RU: {
         bill: 'Счёт', table: 'Стол', date: 'Дата', qty: 'Кол-во', total: 'Итого',
+        noService: 'Обслуживание не включено',
         thanks: 'Спасибо! Ждём вас снова', address: 'г. Беэр-Шева, ул. Бейт Эшель 17',
     },
     EN: {
         bill: 'Bill', table: 'Table', date: 'Date', qty: 'Qty', total: 'Total',
+        noService: 'Service not included',
         thanks: 'Thank you! See you again', address: 'Beer-Sheva, Beit Eshel 17',
     },
     HE: {
         bill: 'חשבון', table: 'שולחן', date: 'תאריך', qty: 'כמות', total: 'סה"כ',
+        noService: 'לא כולל שירות',
         thanks: 'תודה רבה! נשמח לראותכם שוב', address: 'באר שבע, רח\' בית אשל 17',
     },
 };
@@ -143,6 +146,7 @@ const renderBill = (table, lang = 'RU', paper = '58') => {
   <tr><td colspan="2"><hr></td></tr>
   <tr class="total"><td>${escapeHtml(t.total)}</td><td class="num"><bdi>${money(tableTotal(table))}</bdi></td></tr>
 </table>
+<div class="center"><b>${escapeHtml(t.noService)}</b></div>
 <hr>
 <div class="center">${escapeHtml(t.thanks)}</div>`;
 

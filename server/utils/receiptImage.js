@@ -291,6 +291,7 @@ const billPng = (table, lang = 'RU', paper = '58') => {
         ...rows,
         { type: 'hr' },
         { type: 'row', padTop: 1.5, left: [[run(t.total, { bold: true, scale: 1.25 })]], right: run(money(tableTotal(table)), { bold: true, scale: 1.25 }) },
+        { type: 'text', align: 'center', runs: [run(t.noService, { bold: true })] },
         { type: 'hr' },
         { type: 'text', align: 'center', runs: [run(t.thanks)] },
     ], { paper, rtl: lang === 'HE' });
