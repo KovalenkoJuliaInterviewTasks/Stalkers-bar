@@ -432,12 +432,8 @@ router.post('/:id/close', handle(async (req, res) => {
         t.billFile = `${t._id}.html`;
     }, { requireOpen: false });
 
+    // Closing does not print: the bill is printed only by «Печать счёта» (POST /:id/bill/print)
     await writeBillFile(table);
-    await PrintJob.updateMany(
-        { tableId: table._id, kind: 'bill', status: { $in: ['pending', 'error'] } },
-        { $set: { status: 'cancelled' } },
-    );
-    await enqueueBill(table);
     res.json(table);
 }));
 

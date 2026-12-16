@@ -89,7 +89,7 @@ const CONTENT = 1.164;
 // ------------------------------------------------------------------ layout
 //
 // A receipt is a list of blocks:
-//   { type: 'logo' }
+//   { type: 'logo', size }                             — size: share of the paper width (default 0.6)
 //   { type: 'text', runs, align: 'start'|'center', dir }  — wraps by words; dir 'rtl' for
 //                                                      one right-to-left line in a Russian receipt
 //   { type: 'hr' }                                     — dashed line
@@ -168,7 +168,7 @@ const renderBlocks = async (blocks, { paper = '58', rtl = false } = {}) => {
             } else if (b.type === 'logo') {
                 if (!logo) continue;
                 // Whole pixels: the dithered dots must land on printer dots one to one
-                const w = Math.round(width * 0.6);
+                const w = Math.round(width * (b.size || 0.6));
                 const h = Math.round(w * (logo.height / logo.width));
                 ops.push({ kind: 'image', x: Math.round(x0 + (width - w) / 2), y: Math.round(y), w, h });
                 y += h + 1.5 * MM;
@@ -279,7 +279,7 @@ const billPng = (table, lang = 'RU', paper = '58') => {
         right: run(money(g.qty * g.price)),
     }));
     return renderBlocks([
-        { type: 'logo' },
+        { type: 'logo', size: 0.3 },
         { type: 'text', align: 'center', runs: [run('Stalkers Social Club', { scale: 1.35, bold: true })] },
         { type: 'text', align: 'center', runs: [run(t.address, { scale: MUTED })] },
         { type: 'text', align: 'center', runs: [run('054-557-4713', { scale: MUTED })] },

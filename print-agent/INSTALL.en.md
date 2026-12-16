@@ -21,8 +21,9 @@ Waiter's phone ──► stalkers.co.il website ──► print program ──�
    (/orders)          (print queue)            on the bar PC     (bar, kitchen)
 ```
 
-- A waiter taps «На кухню» (To kitchen), «На бар» (To bar) or «Закрыть стол» (Close table).
-  The website puts the receipt in a queue.
+- A waiter taps «На кухню» (To kitchen), «На бар» (To bar) or «Печать счёта» (Print bill).
+  The website puts the receipt in a queue. «Закрыть стол» (Close table) does not print the bill —
+  tap «Печать счёта» for that.
 - The print program on the bar computer picks up new receipts every 3 seconds
   and prints them on the right printer.
 - Which printer prints what (kitchen, bar, bills) is set on the website:

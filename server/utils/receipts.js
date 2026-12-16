@@ -80,6 +80,7 @@ const page = ({ title, lang, paper, body }) => {
          font: ${p.font}/1.3 Arial, "Helvetica Neue", sans-serif; }
   h1 { font-size: 1.35em; margin: 0 0 1mm; text-align: center; }
   .logo { display: block; width: 60%; height: auto; margin: 0 auto 1.5mm; }
+  .logo.small { width: 30%; } /* bill: half-size logo */
   .center { text-align: center; }
   .nw { white-space: nowrap; }
   .muted { font-size: .9em; }
@@ -130,7 +131,7 @@ const renderBill = (table, lang = 'RU', paper = '58') => {
 </tr>`).join('');
 
     const body = `${LOGO_SRC ? `
-<img class="logo" src="${LOGO_SRC}" alt="Stalkers Social Club">` : ''}
+<img class="logo small" src="${LOGO_SRC}" alt="Stalkers Social Club">` : ''}
 <h1>Stalkers Social Club</h1>
 <div class="center muted">${escapeHtml(t.address)}<br>054-557-4713</div>
 <hr>

@@ -195,7 +195,8 @@ const TableOrder = () => {
 
     const closeTable = async () => {
         const result = await run(() => ordersApi.close(id, table.lang));
-        if (result) setSnack({ text: `Счёт ${money(result.total)} отправлен на принтер` });
+        // Closing does not print; the bill is printed with «Печать счёта»
+        if (result) setSnack({ text: `Счёт выставлен: ${money(result.total)}. Чтобы напечатать — «Печать счёта»` });
     };
 
     const reprintBill = async () => {
