@@ -2,11 +2,12 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Box, Button, CircularProgress, IconButton, Typography } from '@mui/material';
 import PrintIcon from '@mui/icons-material/Print';
 import CheckIcon from '@mui/icons-material/Check';
-import { ordersApi, fetchStationStats, money, plural } from './api';
+import { ordersApi, printApi, fetchStationStats, money, plural } from './api';
 import { cardSx } from './styles';
 
 const REFRESH_MS = 10000;
 const TITLE = { kitchen: 'Заказы на кухню', bar: 'Заказы на бар' };
+const PRINTER = { kitchen: 'принтер кухни', bar: 'принтер бара' };
 
 const minutesAgo = (date) => Math.max(0, Math.floor((Date.now() - new Date(date)) / 60000));
 
@@ -17,6 +18,8 @@ const StationScreen = ({ station }) => {
     const knownIds = useRef(null);
     const [freshIds, setFreshIds] = useState(new Set());
     const [stats, setStats] = useState(null);
+    const [reportBusy, setReportBusy] = useState(false);
+    const [notice, setNotice] = useState('');
 
     const load = useCallback(() => {
         // The counters are secondary: if they fail, the tickets are still shown
@@ -51,6 +54,19 @@ const StationScreen = ({ station }) => {
         }
     };
 
+    const printReport = async () => {
+        setReportBusy(true);
+        try {
+            await printApi.report(station);
+            setNotice(`Продажи за день отправлены на ${PRINTER[station]}`);
+            setTimeout(() => setNotice(''), 5000);
+        } catch (err) {
+            setError(err.message);
+        } finally {
+            setReportBusy(false);
+        }
+    };
+
     const markDone = async (ticket) => {
         setTickets(list => list.filter(t => t._id !== ticket._id));
         try {
@@ -63,8 +79,15 @@ const StationScreen = ({ station }) => {
 
     return (
         <Box>
-            <Typography variant="h6" sx={{ mb: 2 }}>{TITLE[station]}</Typography>
+            <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1, mb: 2 }}>
+                <Typography variant="h6" sx={{ flexGrow: 1 }}>{TITLE[station]}</Typography>
+                <Button variant="outlined" size="small" startIcon={<PrintIcon />} onClick={printReport} disabled={reportBusy}
+                        sx={{ color: '#fff', borderColor: '#666' }}>
+                    Продажи за день
+                </Button>
+            </Box>
             {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
+            {notice && <Alert severity="success" onClose={() => setNotice('')} sx={{ mb: 2 }}>{notice}</Alert>}
             {tickets === null ? (
                 <Box sx={{ textAlign: 'center', py: 6 }}><CircularProgress sx={{ color: '#e53935' }} /></Box>
             ) : tickets.length === 0 ? (

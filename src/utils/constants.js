@@ -8,7 +8,7 @@ export const navItemsArray =
 
 export const navMenuItemsArray =
     [
-        {route: 'bar', titleEn: 'Fluids', titleRu: 'Жидкости', titleHe: 'נוזלים'},
+        {route: 'bar', titleEn: 'Fluids', titleRu: 'Жидкое топливо', titleHe: 'נוזלים'},
         {route: 'snacks', titleEn: 'Solid Fuel', titleRu: 'Твердое топливо', titleHe: 'דלק מוצק'},
         {route: 'dessert', titleEn: 'Sweet Fuel', titleRu: 'Сладкое топливо', titleHe: 'דלק מתוק'}
      ];

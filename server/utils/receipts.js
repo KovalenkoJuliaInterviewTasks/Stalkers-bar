@@ -94,6 +94,9 @@ const page = ({ title, lang, paper, body }) => {
   td.num { text-align: end; white-space: nowrap; padding-inline-start: 2mm; }
   .total td { font-weight: bold; font-size: 1.25em; padding-top: 1.5mm; }
   .note { font-size: .9em; font-style: italic; }
+  .station { font-size: .8em; font-weight: bold; }
+  .item td { font-size: 2em; }
+  .item td.num { font-size: 2.4em; font-weight: bold; }
   .cancel { border: 1.2mm solid #000; padding: 1.5mm 2mm; }
   .cancel-title { font-size: 2.2em; font-weight: 900; letter-spacing: .12em; text-align: center; line-height: 1.1; }
   @media screen { body { margin: 8px auto; box-shadow: 0 0 0 1px #ccc; padding: 3mm; } }
@@ -158,18 +161,18 @@ const renderBill = (table, lang = 'RU', paper = '58') => {
 const renderTicket = (table, ticket, paper = '58') => {
     const cancel = Boolean(ticket.cancel);
     const rows = ticket.items.map(i => `
-<tr>
-  <td><b>${escapeHtml(i.title)}</b>${i.cap ? ` <span class="nw">${escapeHtml(i.cap)}</span>` : ''}
+<tr class="item">
+  <td><b>${escapeHtml(i.title)}</b>${i.cap ? ` <b class="nw">${escapeHtml(i.cap)}</b>` : ''}
       ${i.ice ? '<br>+ ЛЁД' : ''}
       ${i.comment ? `<br><span class="note">${escapeHtml(i.comment)}</span>` : ''}</td>
-  <td class="num big">${cancel ? '− ' : '× '}${i.qty}</td>
+  <td class="num">${cancel ? '− ' : '× '}${i.qty}</td>
 </tr>`).join('');
 
     const inner = `${cancel ? '<div class="cancel-title">ОТМЕНА</div>' : ''}
-<div class="center big">${STATION_TITLE[ticket.station]}</div>
+<div class="center station">${STATION_TITLE[ticket.station]}</div>
 <div class="center">${cancel ? 'Отмена' : 'Заказ'} №${ticket.number}</div>
 <hr>
-<div class="big">Стол: ${escapeHtml(table.name)}</div>
+<div class="station">Стол: ${escapeHtml(table.name)}</div>
 <div class="muted">${escapeHtml(formatDate(ticket.createdAt || new Date(), 'RU'))}</div>
 <hr>
 <table>${rows}</table>
@@ -202,8 +205,35 @@ const renderTest = (printer, paper = '58') => {
     return page({ title: `Пробная печать — ${printer.name}`, lang: 'RU', paper, body });
 };
 
+// Sales of the day for the kitchen or bar: items sent minus cancelled, with the
+// print time only. report — { rows: [{ title, cap, price, qty, sum }], qty, total }.
+const REPORT_TITLE = { kitchen: 'Кухня', bar: 'Бар' };
+const renderReport = (station, report, printedAt, paper = '80') => {
+    const rows = report.rows.map(r => `
+<tr>
+  <td>${escapeHtml(r.title)}${r.cap ? ` <span class="nw">${escapeHtml(r.cap)}</span>` : ''}</td>
+  <td class="num">${money(r.price)}</td>
+  <td class="num">${r.qty}</td>
+  <td class="num">${money(r.sum)}</td>
+</tr>`).join('');
+    // The whole report is 1.5 times smaller than other receipts
+    const body = `<div style="font-size: 66.7%">
+<div class="center"><b>${REPORT_TITLE[station]}</b></div>
+<div class="center muted">Напечатано: ${escapeHtml(formatDate(printedAt, 'RU'))}</div>
+<hr>
+<table>
+  <tr class="muted"><th align="start">Название</th><th class="num">Цена</th><th class="num">Кол-во</th><th class="num">Сумма</th></tr>
+  <tr><td colspan="4"><hr></td></tr>${rows || '\n  <tr><td colspan="4">Продаж нет</td></tr>'}
+  <tr><td colspan="4"><hr></td></tr>
+  <tr class="total"><td>Итого</td><td></td><td class="num">${report.qty}</td><td class="num">${money(report.total)}</td></tr>
+</table>
+<hr>
+</div>`;
+    return page({ title: `Продажи за день — ${REPORT_TITLE[station]}`, lang: 'RU', paper, body });
+};
+
 module.exports = {
-    renderBill, renderTicket, renderTest, tableTotal, PAPER,
+    renderBill, renderTicket, renderTest, renderReport, REPORT_TITLE, tableTotal, PAPER,
     // shared with receiptImage.js
     groupForBill, formatDate, money, TEXT, STATION_TITLE, ROLE_TITLE,
 };

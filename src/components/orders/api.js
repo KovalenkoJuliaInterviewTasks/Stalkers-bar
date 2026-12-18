@@ -52,6 +52,8 @@ export const printApi = {
     status: () => printRequest('/status'),
     retry: (jobId) => printRequest(`/jobs/${jobId}/retry`, 'POST'),
     dismiss: (jobId) => printRequest(`/jobs/${jobId}`, 'DELETE'),
+    // Sales of the current day, printed on the kitchen or bar printer
+    report: (station) => printRequest(`/report/${station}`, 'POST'),
 };
 
 // Ticket counters of the current business day: { kitchen: { tickets, sum }, bar: { ... } }

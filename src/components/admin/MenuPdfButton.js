@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Button, CircularProgress, Menu, MenuItem, Snackbar, Alert } from '@mui/material';
 import MenuBookIcon from '@mui/icons-material/MenuBook';
 import TableRowsIcon from '@mui/icons-material/TableRows';
-import { menuPdfUrl } from './api';
+import { menuPdfUrl } from '../orders/api';
 
 const LANGS = [
     { code: 'RU', label: 'Русский' },
@@ -17,7 +17,7 @@ const today = () => {
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 };
 
-// Button on the printers page: download the current menu as an A4 PDF in the chosen
+// Button on the admin Print tab: download the current menu as an A4 PDF in the chosen
 // language. variant 'design' is the site-styled menu for guests, 'plain' is a simple
 // table for staff. The server builds the file on every click, so it always shows
 // today's menu and prices.

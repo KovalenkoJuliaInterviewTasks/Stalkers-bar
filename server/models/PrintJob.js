@@ -5,9 +5,10 @@ const mongoose = require('mongoose');
 // printerId — set only for test receipts that go to one specific printer.
 const printJobSchema = new mongoose.Schema({
     role: { type: String, enum: ['kitchen', 'bar', 'bills', null], default: null },
-    kind: { type: String, enum: ['ticket', 'bill', 'test'], required: true },
+    kind: { type: String, enum: ['ticket', 'bill', 'test', 'report'], required: true }, // report — sales of the day for role's station
     tableId: { type: mongoose.Schema.Types.ObjectId, default: null, index: true },
     ticketId: { type: mongoose.Schema.Types.ObjectId, default: null },
+    dayId: { type: mongoose.Schema.Types.ObjectId, default: null }, // report: the business day it covers
     printerId: { type: mongoose.Schema.Types.ObjectId, default: null },
     label: String, // shown in the problems list, e.g. "Кухня №2 — стол 5"
     status: {

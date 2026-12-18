@@ -5,6 +5,7 @@ import AdminMenu from './AdminMenu';
 import AdminGallery from './AdminGallery';
 import AdminEvents from './AdminEvents';
 import AdminSales from './AdminSales';
+import AdminPrint from './AdminPrint';
 
 const AdminLayout = () => {
     const location = useLocation();
@@ -13,6 +14,7 @@ const AdminLayout = () => {
         if (location.pathname.startsWith('/superadmins/gallery')) return 1;
         if (location.pathname.startsWith('/superadmins/events')) return 2;
         if (location.pathname.startsWith('/superadmins/sales')) return 3;
+        if (location.pathname.startsWith('/superadmins/print')) return 4;
         return 0;
     };
 
@@ -34,6 +36,7 @@ const AdminLayout = () => {
                     <Tab label="Gallery" component={Link} to="/superadmins/gallery" />
                     <Tab label="Events" component={Link} to="/superadmins/events" />
                     <Tab label="Sales" component={Link} to="/superadmins/sales" />
+                    <Tab label="Print" component={Link} to="/superadmins/print" />
                 </Tabs>
             </Box>
 
@@ -43,6 +46,7 @@ const AdminLayout = () => {
                     <Route path="gallery" element={<AdminGallery />} />
                     <Route path="events" element={<AdminEvents />} />
                     <Route path="sales" element={<AdminSales />} />
+                    <Route path="print" element={<AdminPrint />} />
                     <Route index element={<AdminMenu />} />
                 </Routes>
             </Box>

@@ -5,8 +5,9 @@ const router = express.Router();
 const PrintJob = require('../models/PrintJob');
 const Printer = require('../models/Printer');
 const Table = require('../models/Table');
-const { renderBill, renderTicket, renderTest } = require('../utils/receipts');
-const { billPng, ticketPng, testPng } = require('../utils/receiptImage');
+const { renderBill, renderTicket, renderTest, renderReport, REPORT_TITLE } = require('../utils/receipts');
+const { billPng, ticketPng, testPng, reportPng } = require('../utils/receiptImage');
+const { stationReport, openDayId } = require('./sales');
 const {
     agentState, touchAgent, touchComputer, isOnline, onlinePrinters,
 } = require('../utils/printQueue');
@@ -63,6 +64,12 @@ const agentView = (p) => ({
 const renderJob = async (job, printer, paper) => {
     const both = async (png, html) => ({ png: (await png).toString('base64'), html });
     if (job.kind === 'test') return both(testPng(printer, paper), renderTest(printer, paper));
+    if (job.kind === 'report') {
+        // Built at print time, so it has the latest figures and the real print time
+        const report = await stationReport(job.dayId, job.role);
+        const now = new Date();
+        return both(reportPng(job.role, report, now, paper), renderReport(job.role, report, now, paper));
+    }
     const table = await Table.findById(job.tableId);
     if (!table) return null;
     if (job.kind === 'bill') {
@@ -200,6 +207,19 @@ router.get('/status', handle(async (req, res) => {
             _id: j._id, label: j.label, status: j.status, error: j.error, attempts: j.attempts, queuedAt: j.queuedAt,
         })),
     });
+}));
+
+// POST /report/:station — print the sales of the current day on the kitchen or bar printer
+router.post('/report/:station', handle(async (req, res) => {
+    const { station } = req.params;
+    if (!REPORT_TITLE[station]) throw new HttpError(400, 'station должен быть kitchen или bar');
+    await PrintJob.create({
+        role: station,
+        kind: 'report',
+        dayId: await openDayId(),
+        label: `Продажи за день — ${REPORT_TITLE[station]}`,
+    });
+    res.status(201).json({ ok: true });
 }));
 
 // POST /jobs/:id/retry — put a job back in the queue

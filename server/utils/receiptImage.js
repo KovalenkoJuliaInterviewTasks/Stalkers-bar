@@ -8,7 +8,9 @@
 const fs = require('fs');
 const path = require('path');
 const { createCanvas, loadImage, GlobalFonts } = require('@napi-rs/canvas');
-const { groupForBill, tableTotal, formatDate, money, TEXT, STATION_TITLE, ROLE_TITLE } = require('./receipts');
+const {
+    groupForBill, tableTotal, formatDate, money, TEXT, STATION_TITLE, ROLE_TITLE, REPORT_TITLE,
+} = require('./receipts');
 
 // DejaVu Sans Condensed: close to Arial in width, covers Latin, Cyrillic, Hebrew and ₪
 const FONT_DIR = path.join(path.dirname(require.resolve('dejavu-fonts-ttf/package.json')), 'ttf');
@@ -94,15 +96,19 @@ const CONTENT = 1.164;
 //                                                      one right-to-left line in a Russian receipt
 //   { type: 'hr' }                                     — dashed line
 //   { type: 'row', left: [runs, runs…], right: run, padTop }  — text + amount at the end
+//   { type: 'table', rows: [{ cells: [runs, run, run…], padTop } | { hr: true }] }
+//                                                      — columns: the first one wraps, the others
+//                                                      are as wide as their widest cell, aligned to the end
 //   { type: 'frame', blocks }                          — thick frame (cancellations)
 //   { type: 'space', h }
 // A run is { text, scale, bold, italic, nowrap, spacing }; scale is relative to the base size.
 
 const run = (text, opts = {}) => ({ text: String(text ?? ''), scale: 1, ...opts });
 
-const renderBlocks = async (blocks, { paper = '58', rtl = false } = {}) => {
+// fontScale shrinks or enlarges all text of the receipt at once
+const renderBlocks = async (blocks, { paper = '58', rtl = false, fontScale = 1 } = {}) => {
     const p = PAPER[paper] || PAPER['58'];
-    const base = p.font;
+    const base = p.font * fontScale;
     const W = p.width;
     const logo = await getLogo();
     const measure = createCanvas(1, 1).getContext('2d');
@@ -202,6 +208,39 @@ const renderBlocks = async (blocks, { paper = '58', rtl = false } = {}) => {
                     ops.push({ kind: 'line', line: right, x0, x1, y: top, lh: rightH, align: 'end', rtl });
                 }
                 y = top + Math.max(leftH, rightH) + 0.6 * MM;
+            } else if (b.type === 'table') {
+                const gap = 2 * MM;
+                const cells = (row) => row.cells.slice(1).map(c => (c ? [{ ...c, w: widthOf(measure, c) }] : []));
+                const cols = Math.max(...b.rows.filter(r => r.cells).map(r => r.cells.length));
+                const widths = Array.from({ length: cols - 1 }, (_, i) => Math.max(0, ...b.rows
+                    .filter(r => r.cells && r.cells[i + 1])
+                    .map(r => widthOf(measure, r.cells[i + 1]))));
+                const firstW = width - widths.reduce((s, w) => s + w + gap, 0);
+                for (const row of b.rows) {
+                    if (row.hr) {
+                        y += 1.5 * MM;
+                        ops.push({ kind: 'dash', x0, x1, y });
+                        y += 1.5 * MM;
+                        continue;
+                    }
+                    y += (row.padTop ?? 0.6) * MM;
+                    const top = y;
+                    let h = 0;
+                    for (const line of wrap(row.cells[0], firstW)) {
+                        const lh = lineHeight(line);
+                        ops.push({ kind: 'line', line, x0, x1: x0 + firstW, y: top + h, lh, align: 'start', rtl: false });
+                        h += lh;
+                    }
+                    let cx = x0 + firstW;
+                    cells(row).forEach((line, i) => {
+                        cx += gap + widths[i];
+                        if (!line.length) return;
+                        const lh = lineHeight(line);
+                        ops.push({ kind: 'line', line, x0: cx - widths[i], x1: cx, y: top, lh, align: 'end', rtl: false });
+                        h = Math.max(h, lh);
+                    });
+                    y = top + h + 0.6 * MM;
+                }
             } else if (b.type === 'frame') {
                 const border = 1.2 * MM;
                 const top = y;
@@ -301,22 +340,25 @@ const billPng = (table, lang = 'RU', paper = '58') => {
 // with a large "ОТМЕНА" and minus quantities.
 const ticketPng = (table, ticket, paper = '58') => {
     const cancel = Boolean(ticket.cancel);
+    // Lines are large so the cook/bartender reads them from a distance; the volume
+    // is in the same font as the title. The station name is small.
+    const ITEM = 2;
     const rows = ticket.items.map(i => ({
         type: 'row',
         left: [
-            [run(i.title, { bold: true }), ...(i.cap ? [run(' '), run(i.cap, { nowrap: true })] : [])],
-            ...(i.ice ? [[run('+ ЛЁД')]] : []),
-            ...(i.comment ? [[run(i.comment, { scale: MUTED, italic: true })]] : []),
+            [run(i.title, { bold: true, scale: ITEM }), ...(i.cap ? [run(' ', { scale: ITEM }), run(i.cap, { bold: true, scale: ITEM, nowrap: true })] : [])],
+            ...(i.ice ? [[run('+ ЛЁД', { scale: ITEM })]] : []),
+            ...(i.comment ? [[run(i.comment, { scale: ITEM * MUTED, italic: true })]] : []),
         ],
-        right: run(`${cancel ? '− ' : '× '}${i.qty}`, { scale: 1.6, bold: true }),
+        right: run(`${cancel ? '− ' : '× '}${i.qty}`, { scale: 2.4, bold: true }),
     }));
     const cancelTitle = { type: 'text', align: 'center', runs: [run('ОТМЕНА', { scale: 2.2, bold: true, spacing: 0.12 })] };
     const inner = [
         ...(cancel ? [cancelTitle] : []),
-        { type: 'text', align: 'center', runs: [run(STATION_TITLE[ticket.station], { scale: 1.6, bold: true })] },
+        { type: 'text', align: 'center', runs: [run(STATION_TITLE[ticket.station], { scale: 0.8, bold: true })] },
         { type: 'text', align: 'center', runs: [run(`${cancel ? 'Отмена' : 'Заказ'} №${ticket.number}`)] },
         { type: 'hr' },
-        { type: 'text', runs: [run(`Стол: ${table.name}`, { scale: 1.6, bold: true })] },
+        { type: 'text', runs: [run(`Стол: ${table.name}`, { scale: 0.8, bold: true })] },
         { type: 'text', runs: [run(formatDate(ticket.createdAt || new Date(), 'RU'), { scale: MUTED })] },
         { type: 'hr' },
         ...rows,
@@ -347,4 +389,36 @@ const testPng = (printer, paper = '58') => {
     ], { paper });
 };
 
-module.exports = { billPng, ticketPng, testPng };
+// Sales of the day for the kitchen or bar: no logo, only the print time.
+// report — { rows: [{ title, cap, price, qty, sum }], qty, total } (see stationReport).
+const reportPng = (station, report, printedAt, paper = '80') => {
+    // Columns: name — price — quantity — sum
+    const head = (text) => run(text, { bold: true, scale: MUTED });
+    const rows = report.rows.map(r => ({
+        cells: [
+            [run(r.title), ...(r.cap ? [run(' '), run(r.cap, { nowrap: true })] : [])],
+            run(money(r.price)),
+            run(String(r.qty)),
+            run(money(r.sum)),
+        ],
+    }));
+    const big = { bold: true, scale: 1.15 };
+    return renderBlocks([
+        { type: 'text', align: 'center', runs: [run(REPORT_TITLE[station], { bold: true })] },
+        { type: 'text', align: 'center', runs: [run(`Напечатано: ${formatDate(printedAt, 'RU')}`, { scale: MUTED })] },
+        { type: 'hr' },
+        {
+            type: 'table',
+            rows: [
+                { cells: [[head('Название')], head('Цена'), head('Кол-во'), head('Сумма')], padTop: 0 },
+                { hr: true },
+                ...(rows.length ? rows : [{ cells: [[run('Продаж нет')]] }]),
+                { hr: true },
+                { cells: [[run('Итого', big)], null, run(String(report.qty), big), run(money(report.total), big)], padTop: 0.8 },
+            ],
+        },
+        { type: 'hr' },
+    ], { paper, fontScale: 1 / 1.5 }); // the whole report is 1.5 times smaller than other receipts
+};
+
+module.exports = { billPng, ticketPng, testPng, reportPng };

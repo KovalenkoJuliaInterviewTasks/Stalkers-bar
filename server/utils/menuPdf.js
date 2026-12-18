@@ -32,7 +32,7 @@ const LOGO = fs.readFileSync(path.join(ASSETS, 'logo-menu.png'));
 const TEXTURE = fs.readFileSync(path.join(ASSETS, 'texture-menu.jpg'));
 
 const TYPES = [
-    { type: 'bar', RU: 'Жидкости', EN: 'Fluids', HE: 'נוזלים' },
+    { type: 'bar', RU: 'Жидкое топливо', EN: 'Fluids', HE: 'נוזלים' },
     { type: 'food', RU: 'Твердое топливо', EN: 'Solid Fuel', HE: 'דלק מוצק' },
     { type: 'dessert', RU: 'Сладкое топливо', EN: 'Sweet Fuel', HE: 'דלק מתוק' },
 ];

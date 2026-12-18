@@ -14,7 +14,7 @@ const API_URL = process.env.REACT_APP_API_URL || '';
 const MENU_FOLDER_ID = '146eQxN5UcpWWywNfAosXT-R6sVEUC6Mv';
 
 const MENU_TYPES = [
-    { key: 'bar', label: 'Жидкости' },
+    { key: 'bar', label: 'Жидкое топливо' },
     { key: 'food', label: 'Твёрдое топливо' },
     { key: 'dessert', label: 'Сладкое топливо' },
 ];

@@ -243,9 +243,8 @@ const pushCancelTicket = (t, line, qty) => {
 // Count a new ticket in the day's station counters. A failure here must not
 // break sending: the ticket is already saved, so it is only logged.
 const countTicket = async (ticket) => {
-    const value = ticket.items.reduce((s, i) => s + (i.price || 0) * i.qty, 0);
     try {
-        await addStationTicket(ticket.station, ticket.cancel ? -value : value);
+        await addStationTicket(ticket);
     } catch (err) {
         console.error('Не удалось учесть заказ в счётчиках дня:', err);
     }

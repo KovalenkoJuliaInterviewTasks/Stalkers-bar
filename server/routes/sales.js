@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const SalesDay = require('../models/SalesDay');
 const SalesBill = require('../models/SalesBill');
+const StationSale = require('../models/StationSale');
 
 const round = (n) => Math.round(n * 100) / 100;
 const STATIONS = ['kitchen', 'bar'];
@@ -71,11 +72,43 @@ const addPaidTable = async (table) => {
     return day;
 };
 
-// Count a ticket sent to the kitchen/bar. sum is negative for cancellations.
-const addStationTicket = (station, sum) => incOpenDay({
-    [`stations.${station}.tickets`]: 1,
-    [`stations.${station}.sum`]: round(sum),
-});
+// Count a ticket sent to the kitchen/bar in the current day: the counters on the
+// kitchen/bar screens and the per-item sales for the day report. A cancellation
+// subtracts its units.
+const addStationTicket = async (ticket) => {
+    const sign = ticket.cancel ? -1 : 1;
+    const sum = ticket.items.reduce((s, i) => s + (i.price || 0) * i.qty, 0) * sign;
+    const day = await incOpenDay({
+        [`stations.${ticket.station}.tickets`]: 1,
+        [`stations.${ticket.station}.sum`]: round(sum),
+    });
+    const ops = ticket.items.map(i => ({
+        updateOne: {
+            filter: { dayId: day._id, station: ticket.station, title: i.title || '', cap: i.cap || '', price: i.price || 0 },
+            update: { $inc: { qty: sign * i.qty, sum: round(sign * (i.price || 0) * i.qty) } },
+            upsert: true,
+        },
+    }));
+    if (ops.length) await StationSale.bulkWrite(ops, { ordered: false });
+    return day;
+};
+
+// Sales of one station for the day report: items sent minus cancelled, sorted by title.
+// dayId null — no open day yet, the report is empty.
+const ruCollator = new Intl.Collator('ru');
+const stationReport = async (dayId, station) => {
+    const lines = dayId ? await StationSale.find({ dayId, station, qty: { $ne: 0 } }).lean() : [];
+    const rows = lines
+        .map(l => ({ title: l.title, cap: l.cap, price: l.price, qty: l.qty, sum: round(l.sum) }))
+        .sort((a, b) => ruCollator.compare(a.title, b.title) || ruCollator.compare(a.cap, b.cap) || a.price - b.price);
+    return {
+        rows,
+        qty: rows.reduce((s, r) => s + r.qty, 0),
+        total: round(rows.reduce((s, r) => s + r.sum, 0)),
+    };
+};
+
+const openDayId = async () => (await SalesDay.findOne({ status: 'open' }, '_id').lean())?._id || null;
 
 // Period [from, to) from ISO query parameters; the client sends its local midnights.
 const parsePeriod = (query) => {
@@ -184,3 +217,5 @@ router.post('/close-day', async (req, res) => {
 module.exports = router;
 module.exports.addPaidTable = addPaidTable;
 module.exports.addStationTicket = addStationTicket;
+module.exports.stationReport = stationReport;
+module.exports.openDayId = openDayId;
