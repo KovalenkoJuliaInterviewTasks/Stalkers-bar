@@ -15,11 +15,12 @@ import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import RestaurantIcon from '@mui/icons-material/Restaurant';
 import LocalBarIcon from '@mui/icons-material/LocalBar';
 import CallSplitIcon from '@mui/icons-material/CallSplit';
+import PersonIcon from '@mui/icons-material/Person';
 import AddItemDialog from './AddItemDialog';
 import SplitDialog from './SplitDialog';
 import QtyStepper from './QtyStepper';
 import {
-    ordersApi, fetchMenu, billUrl, openPrint, lineTotal, tableTotal, pendingCount, money,
+    ordersApi, waitersApi, fetchMenu, billUrl, openPrint, lineTotal, tableTotal, pendingCount, money,
 } from './api';
 import { cardSx, dialogPaperSx, fieldSx, primaryBtnSx, selectSx } from './styles';
 
@@ -46,6 +47,43 @@ const ConfirmDialog = ({ open, title, text, confirmLabel, onConfirm, onClose }) 
         </DialogActions>
     </Dialog>
 );
+
+// Pass the table to another waiter (or leave it without one)
+const WaiterDialog = ({ open, current, onClose, onChoose }) => {
+    const [waiters, setWaiters] = useState(null);
+    const [error, setError] = useState('');
+    useEffect(() => {
+        if (!open) return;
+        setError('');
+        waitersApi.list().then(setWaiters).catch(err => setError(err.message));
+    }, [open]);
+    const names = (waiters || []).map(w => w.name);
+    if (current && !names.includes(current)) names.unshift(current); // deleted or renamed in the admin panel
+    return (
+        <Dialog open={open} onClose={onClose} PaperProps={{ sx: dialogPaperSx }} fullWidth maxWidth="xs">
+            <DialogTitle>Официант стола</DialogTitle>
+            <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+                {error && <Alert severity="error">{error}</Alert>}
+                {!waiters && !error && <CircularProgress size={24} sx={{ color: '#e53935', mx: 'auto' }} />}
+                {waiters && names.length === 0 && (
+                    <Typography sx={{ color: '#aaa' }}>Официантов нет. Добавьте их в админке: вкладка Waiters.</Typography>
+                )}
+                {names.map(n => (
+                    <Button key={n} variant={n === current ? 'contained' : 'outlined'} onClick={() => onChoose(n)}
+                            sx={n === current ? primaryBtnSx : { color: '#fff', borderColor: '#555' }}>
+                        {n}
+                    </Button>
+                ))}
+                {current && (
+                    <Button onClick={() => onChoose('')} sx={{ color: '#aaa' }}>Без официанта</Button>
+                )}
+            </DialogContent>
+            <DialogActions>
+                <Button onClick={onClose} sx={{ color: '#aaa' }}>Отмена</Button>
+            </DialogActions>
+        </Dialog>
+    );
+};
 
 // Prompt shown when reducing/removing a line already sent to the kitchen or bar
 const CancelDialog = ({ ask, onClose, onChoose }) => {
@@ -89,6 +127,7 @@ const TableOrder = () => {
     const [snack, setSnack] = useState(null);
     const [cancelAsk, setCancelAsk] = useState(null); // { line, qty } — qty 0 means removal
     const [splitOpen, setSplitOpen] = useState(false);
+    const [waiterOpen, setWaiterOpen] = useState(false);
     const requestSeq = useRef(0);
 
     const load = useCallback(() => {
@@ -211,6 +250,12 @@ const TableOrder = () => {
 
     const changeLang = (lang) => run(() => ordersApi.update(id, { lang }));
 
+    const changeWaiter = async (waiter) => {
+        setWaiterOpen(false);
+        const ok = await run(() => ordersApi.update(id, { waiter }));
+        if (ok) setSnack({ text: waiter ? `Стол передан: ${waiter}` : 'Стол без официанта' });
+    };
+
     const rename = async () => {
         const name = renameValue.trim();
         if (!name) return;
@@ -251,6 +296,11 @@ const TableOrder = () => {
                 <IconButton size="small" onClick={() => setRenameValue(table.name)} sx={{ color: '#aaa' }} aria-label="Переименовать">
                     <EditIcon fontSize="small" />
                 </IconButton>
+                <Chip
+                    size="small" icon={<PersonIcon />} onClick={() => setWaiterOpen(true)}
+                    label={table.waiter || 'официант?'} title="Официант стола — нажмите, чтобы передать"
+                    sx={{ color: table.waiter ? '#fff' : '#aaa', backgroundColor: '#333', '& .MuiChip-icon': { color: '#aaa' } }}
+                />
                 {closed && <Chip label="Счёт выставлен" color="success" size="small" />}
                 <Box sx={{ flexGrow: 1 }} />
                 <IconButton onClick={deleteTable} sx={{ color: '#e57373' }} aria-label="Удалить стол" disabled={busy}>
@@ -419,6 +469,7 @@ const TableOrder = () => {
             <ConfirmDialog open={Boolean(confirm)} {...confirm} onClose={() => setConfirm(null)} />
 
             <CancelDialog ask={cancelAsk} onClose={() => setCancelAsk(null)} onChoose={confirmCancel} />
+            <WaiterDialog open={waiterOpen} current={table.waiter || ''} onClose={() => setWaiterOpen(false)} onChoose={changeWaiter} />
 
             {splitOpen && (
                 <SplitDialog open={splitOpen} onClose={() => setSplitOpen(false)} table={table} onSplit={split} />

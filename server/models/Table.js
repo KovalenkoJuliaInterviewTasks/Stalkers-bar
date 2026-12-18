@@ -31,6 +31,7 @@ const ticketSchema = new mongoose.Schema({
     station: { type: String, enum: ['kitchen', 'bar'], required: true },
     number: { type: Number, required: true }, // sequence number of this station's tickets for the table
     cancel: { type: Boolean, default: false }, // true — cancellation of previously sent items
+    waiter: { type: String, default: '' }, // the table's waiter when the ticket was sent; printed next to the table
     items: [ticketLineSchema],
     done: { type: Boolean, default: false },
 }, { timestamps: { createdAt: true, updatedAt: false } });
@@ -39,6 +40,7 @@ const tableSchema = new mongoose.Schema({
     name: { type: String, required: true, trim: true },
     status: { type: String, enum: ['open', 'closed'], default: 'open' },
     lang: { type: String, enum: ['RU', 'EN', 'HE'], default: 'RU' },
+    waiter: { type: String, default: '' }, // waiter's name, for order only ('' — nobody)
     items: [orderLineSchema],
     tickets: [ticketSchema],
     total: { type: Number, default: 0 },

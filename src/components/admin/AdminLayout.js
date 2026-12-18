@@ -6,6 +6,7 @@ import AdminGallery from './AdminGallery';
 import AdminEvents from './AdminEvents';
 import AdminSales from './AdminSales';
 import AdminPrint from './AdminPrint';
+import AdminWaiters from './AdminWaiters';
 
 const AdminLayout = () => {
     const location = useLocation();
@@ -15,6 +16,7 @@ const AdminLayout = () => {
         if (location.pathname.startsWith('/superadmins/events')) return 2;
         if (location.pathname.startsWith('/superadmins/sales')) return 3;
         if (location.pathname.startsWith('/superadmins/print')) return 4;
+        if (location.pathname.startsWith('/superadmins/waiters')) return 5;
         return 0;
     };
 
@@ -26,6 +28,8 @@ const AdminLayout = () => {
                 </Typography>
                 <Tabs
                     value={getTabValue()}
+                    variant="scrollable"
+                    scrollButtons="auto"
                     sx={{
                         '& .MuiTab-root': { color: '#aaa', textTransform: 'none', fontSize: '1rem' },
                         '& .Mui-selected': { color: '#fff' },
@@ -37,6 +41,7 @@ const AdminLayout = () => {
                     <Tab label="Events" component={Link} to="/superadmins/events" />
                     <Tab label="Sales" component={Link} to="/superadmins/sales" />
                     <Tab label="Print" component={Link} to="/superadmins/print" />
+                    <Tab label="Waiters" component={Link} to="/superadmins/waiters" />
                 </Tabs>
             </Box>
 
@@ -47,6 +52,7 @@ const AdminLayout = () => {
                     <Route path="events" element={<AdminEvents />} />
                     <Route path="sales" element={<AdminSales />} />
                     <Route path="print" element={<AdminPrint />} />
+                    <Route path="waiters" element={<AdminWaiters />} />
                     <Route index element={<AdminMenu />} />
                 </Routes>
             </Box>

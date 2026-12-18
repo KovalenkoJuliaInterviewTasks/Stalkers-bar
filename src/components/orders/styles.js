@@ -29,6 +29,12 @@ export const cardSx = {
     color: '#fff',
 };
 
+// "Мои / Все" switch on the tables, kitchen and bar screens
+export const toggleSx = {
+    '& .MuiToggleButton-root': { color: '#aaa', borderColor: '#3a3a3a', textTransform: 'none', py: 0.25, px: 1.5 },
+    '& .Mui-selected': { color: '#fff !important', backgroundColor: '#3a3a3a !important' },
+};
+
 export const dialogPaperSx = { backgroundColor: '#1f1f1f', color: '#fff' };
 
 export const checkboxSx = { color: '#888', '&.Mui-checked': { color: ACCENT } };

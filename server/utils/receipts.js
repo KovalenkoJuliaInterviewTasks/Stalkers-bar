@@ -172,7 +172,7 @@ const renderTicket = (table, ticket, paper = '58') => {
 <div class="center station">${STATION_TITLE[ticket.station]}</div>
 <div class="center">${cancel ? 'Отмена' : 'Заказ'} №${ticket.number}</div>
 <hr>
-<div class="station">Стол: ${escapeHtml(table.name)}</div>
+<div class="station">Стол: ${escapeHtml(table.name)}${(ticket.waiter || table.waiter) ? ` · ${escapeHtml(ticket.waiter || table.waiter)}` : ''}</div>
 <div class="muted">${escapeHtml(formatDate(ticket.createdAt || new Date(), 'RU'))}</div>
 <hr>
 <table>${rows}</table>

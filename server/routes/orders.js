@@ -98,21 +98,21 @@ router.get('/', handle(async (req, res) => {
 router.get('/tickets', handle(async (req, res) => {
     const { station } = req.query;
     if (!STATIONS.includes(station)) throw new HttpError(400, 'station должен быть kitchen или bar');
-    const tables = await Table.find({ tickets: { $elemMatch: { station, done: false } } }, 'name tickets').lean();
+    const tables = await Table.find({ tickets: { $elemMatch: { station, done: false } } }, 'name waiter tickets').lean();
     const tickets = tables.flatMap(t => t.tickets
         .filter(tk => tk.station === station && !tk.done)
-        .map(tk => ({ ...tk, tableId: t._id, tableName: t.name })));
+        .map(tk => ({ ...tk, tableId: t._id, tableName: t.name, waiter: tk.waiter || t.waiter || '' })));
     // Newest tickets first
     tickets.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
     res.json(tickets);
 }));
 
-// POST / — create a table { name }
+// POST / — create a table { name, waiter? }
 router.post('/', handle(async (req, res) => {
     const name = cleanText(req.body.name, 60);
     if (!name) throw new HttpError(400, 'Введите название стола');
     await ensureUniqueName(name);
-    const table = await Table.create({ name });
+    const table = await Table.create({ name, waiter: cleanText(req.body.waiter, 40) });
     res.status(201).json(table);
 }));
 
@@ -125,7 +125,7 @@ router.get('/:id', handle(async (req, res) => {
 
 // PATCH /:id — rename a table / change the bill language { name?, lang? }
 router.patch('/:id', handle(async (req, res) => {
-    const { name, lang } = req.body;
+    const { name, lang, waiter } = req.body;
     const newName = name !== undefined ? cleanText(name, 60) : undefined;
     if (newName !== undefined) {
         if (!newName) throw new HttpError(400, 'Введите название стола');
@@ -136,6 +136,7 @@ router.patch('/:id', handle(async (req, res) => {
     const { table } = await mutate(req.params.id, (t) => {
         if (newName !== undefined) t.name = newName;
         if (lang !== undefined) t.lang = lang;
+        if (waiter !== undefined) t.waiter = cleanText(waiter, 40); // pass the table to another waiter
     }, { requireOpen: false });
 
     // If the bill is already issued, regenerate the file with the new language/name.
@@ -231,7 +232,7 @@ router.post('/:id/items', handle(async (req, res) => {
 const pushCancelTicket = (t, line, qty) => {
     const number = t.tickets.filter(tk => tk.station === line.station).length + 1;
     t.tickets.push({
-        station: line.station, number, cancel: true,
+        station: line.station, number, cancel: true, waiter: t.waiter,
         items: [{
             title: line.titleRu || line.titleEn || line.titleHe,
             cap: line.cap, qty, price: line.price, ice: line.ice, comment: line.comment,
@@ -313,7 +314,7 @@ router.post('/:id/split', handle(async (req, res) => {
 
     const source = await Table.findById(req.params.id);
     if (!source) throw new HttpError(404, 'Стол не найден');
-    const target = await Table.create({ name, lang: source.lang });
+    const target = await Table.create({ name, lang: source.lang, waiter: source.waiter });
 
     // 1. Take the lines off the source table
     let moved;
@@ -369,7 +370,7 @@ router.post('/:id/send', handle(async (req, res) => {
         if (!lines.length) throw new HttpError(400, 'Нет новых позиций для отправки');
         const number = t.tickets.filter(tk => tk.station === station).length + 1;
         t.tickets.push({
-            station, number,
+            station, number, waiter: t.waiter,
             items: lines.map(l => ({
                 title: l.titleRu || l.titleEn || l.titleHe,
                 cap: l.cap, qty: l.qty - l.sentQty, price: l.price, ice: l.ice, comment: l.comment,

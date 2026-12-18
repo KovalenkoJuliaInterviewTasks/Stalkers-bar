@@ -338,6 +338,9 @@ const billPng = (table, lang = 'RU', paper = '58') => {
 
 // Kitchen/bar tickets are always in Russian. A cancellation is in a thick frame
 // with a large "ОТМЕНА" and minus quantities.
+// Waiter printed next to the table: the one saved with the ticket, else the table's current one
+const waiterOf = (table, ticket) => ticket.waiter || table.waiter || '';
+
 const ticketPng = (table, ticket, paper = '58') => {
     const cancel = Boolean(ticket.cancel);
     // Lines are large so the cook/bartender reads them from a distance; the volume
@@ -358,7 +361,7 @@ const ticketPng = (table, ticket, paper = '58') => {
         { type: 'text', align: 'center', runs: [run(STATION_TITLE[ticket.station], { scale: 0.8, bold: true })] },
         { type: 'text', align: 'center', runs: [run(`${cancel ? 'Отмена' : 'Заказ'} №${ticket.number}`)] },
         { type: 'hr' },
-        { type: 'text', runs: [run(`Стол: ${table.name}`, { scale: 0.8, bold: true })] },
+        { type: 'text', runs: [run(`Стол: ${table.name}${waiterOf(table, ticket) ? ` · ${waiterOf(table, ticket)}` : ''}`, { scale: 0.8, bold: true })] },
         { type: 'text', runs: [run(formatDate(ticket.createdAt || new Date(), 'RU'), { scale: MUTED })] },
         { type: 'hr' },
         ...rows,

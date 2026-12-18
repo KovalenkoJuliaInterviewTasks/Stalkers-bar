@@ -15,7 +15,7 @@ const request = async (path, { method = 'GET', body } = {}) => {
 export const ordersApi = {
     list: () => request(''),
     get: (id) => request(`/${id}`),
-    create: (name) => request('', { method: 'POST', body: { name } }),
+    create: (name, waiter = '') => request('', { method: 'POST', body: { name, waiter } }),
     update: (id, patch) => request(`/${id}`, { method: 'PATCH', body: patch }),
     remove: (id) => request(`/${id}`, { method: 'DELETE' }),
     addItem: (id, item) => request(`/${id}/items`, { method: 'POST', body: item }),
@@ -39,6 +39,38 @@ export const billUrl = (id) => `${BASE}/${id}/bill?print=1`;
 // The current menu as an A4 PDF, built by the server at the moment of download
 export const menuPdfUrl = (lang, style = 'design') => `${API_URL}/api/menu/pdf?lang=${lang}&style=${style}`;
 export const ticketUrl = (id, ticketId) => `${BASE}/${id}/tickets/${ticketId}?print=1`;
+
+// Waiters (admin "Waiters" tab). The name is for order only: no passwords.
+const WAITERS_BASE = `${API_URL}/api/waiters`;
+const waitersRequest = async (path = '', { method = 'GET', body } = {}) => {
+    const res = await fetch(`${WAITERS_BASE}${path}`, {
+        method,
+        headers: body ? { 'Content-Type': 'application/json' } : undefined,
+        body: body ? JSON.stringify(body) : undefined,
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `Ошибка ${res.status}`);
+    return data;
+};
+export const waitersApi = {
+    list: () => waitersRequest(),
+    create: (name) => waitersRequest('', { method: 'POST', body: { name } }),
+    rename: (id, name) => waitersRequest(`/${id}`, { method: 'PATCH', body: { name } }),
+    remove: (id) => waitersRequest(`/${id}`, { method: 'DELETE' }),
+};
+
+// The waiter using this phone, remembered in the browser: new tables are marked
+// with this name and "Мои" shows only their tables.
+const MY_WAITER_KEY = 'stalkers-waiter';
+export const getMyWaiter = () => {
+    try { return localStorage.getItem(MY_WAITER_KEY) || ''; } catch { return ''; }
+};
+export const setMyWaiter = (name) => {
+    try {
+        if (name) localStorage.setItem(MY_WAITER_KEY, name);
+        else localStorage.removeItem(MY_WAITER_KEY);
+    } catch { /* private mode: just not remembered */ }
+};
 
 const PRINT_BASE = `${API_URL}/api/print`;
 const printRequest = async (path, method = 'GET') => {

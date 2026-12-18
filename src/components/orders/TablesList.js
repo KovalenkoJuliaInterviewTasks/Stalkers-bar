@@ -1,9 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Box, Button, TextField, Typography, CircularProgress, Chip, Alert } from '@mui/material';
+import {
+    Box, Button, TextField, Typography, CircularProgress, Chip, Alert, MenuItem, ToggleButton, ToggleButtonGroup,
+} from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
-import { ordersApi, tableTotal, pendingCount, money } from './api';
-import { cardSx, fieldSx, primaryBtnSx } from './styles';
+import { ordersApi, waitersApi, getMyWaiter, setMyWaiter, tableTotal, pendingCount, money } from './api';
+import { cardSx, fieldSx, primaryBtnSx, toggleSx } from './styles';
 
 const REFRESH_MS = 15000;
 
@@ -13,10 +15,22 @@ const TablesList = () => {
     const [name, setName] = useState('');
     const [error, setError] = useState('');
     const [saving, setSaving] = useState(false);
+    const [waiters, setWaiters] = useState([]);
+    const [me, setMe] = useState(getMyWaiter);
+    const [show, setShow] = useState(() => (getMyWaiter() ? 'mine' : 'all'));
 
     const load = useCallback(() => {
         ordersApi.list().then(setTables).catch(err => setError(err.message));
+        // The waiter list is secondary: without it tables still open, just unmarked
+        waitersApi.list().then(setWaiters).catch(() => {});
     }, []);
+
+    const chooseMe = (name) => {
+        setMe(name);
+        setMyWaiter(name);
+        // Choosing a waiter switches to their tables; "Мои" is the default whenever a waiter is set
+        setShow(name ? 'mine' : 'all');
+    };
 
     useEffect(() => {
         load();
@@ -30,7 +44,7 @@ const TablesList = () => {
         setSaving(true);
         setError('');
         try {
-            const table = await ordersApi.create(name.trim());
+            const table = await ordersApi.create(name.trim(), me);
             setName('');
             navigate(`/orders/${table._id}`);
         } catch (err) {
@@ -40,14 +54,28 @@ const TablesList = () => {
         }
     };
 
+    const visible = (tables || []).filter(t => show !== 'mine' || t.waiter === me);
+
     return (
         <Box>
-            <Box component="form" onSubmit={create} sx={{ display: 'flex', gap: 1, mb: 2, alignItems: 'flex-start' }}>
+            <Box component="form" onSubmit={create} sx={{ display: 'flex', gap: 1, mb: 2, alignItems: 'flex-start', flexWrap: 'wrap' }}>
                 <TextField
-                    size="small" fullWidth value={name} onChange={e => setName(e.target.value)}
+                    size="small" value={name} onChange={e => setName(e.target.value)}
                     label="Новый стол" placeholder="5, 5 терраса, 1/1"
-                    inputProps={{ maxLength: 60 }} sx={fieldSx}
+                    inputProps={{ maxLength: 60 }} sx={{ ...fieldSx, flex: '1 1 160px' }}
                 />
+                {/* Shown once waiters are added in the admin panel; the choice is remembered on this phone */}
+                {(waiters.length > 0 || me) && (
+                    <TextField
+                        select size="small" label="Официант" value={me} onChange={e => chooseMe(e.target.value)}
+                        sx={{ ...fieldSx, flex: '1 1 140px' }}
+                        SelectProps={{ MenuProps: { PaperProps: { sx: { backgroundColor: '#2a2a2a', color: '#fff' } } } }}
+                    >
+                        <MenuItem value="">— не выбран —</MenuItem>
+                        {me && !waiters.some(w => w.name === me) && <MenuItem value={me}>{me}</MenuItem>}
+                        {waiters.map(w => <MenuItem key={w._id} value={w.name}>{w.name}</MenuItem>)}
+                    </TextField>
+                )}
                 <Button type="submit" variant="contained" startIcon={<AddIcon />} disabled={saving || !name.trim()}
                         sx={{ ...primaryBtnSx, whiteSpace: 'nowrap', height: 40 }}>
                     Открыть
@@ -56,17 +84,26 @@ const TablesList = () => {
 
             {error && <Alert severity="error" onClose={() => setError('')} sx={{ mb: 2 }}>{error}</Alert>}
 
+            {me && (
+                <ToggleButtonGroup exclusive size="small" value={show} onChange={(e, v) => v && setShow(v)} sx={{ ...toggleSx, mb: 1.5 }}>
+                    <ToggleButton value="mine">Мои</ToggleButton>
+                    <ToggleButton value="all">Все</ToggleButton>
+                </ToggleButtonGroup>
+            )}
+
             {tables === null ? (
                 <Box sx={{ textAlign: 'center', py: 6 }}><CircularProgress sx={{ color: '#e53935' }} /></Box>
-            ) : tables.length === 0 ? (
-                <Typography sx={{ color: '#888', textAlign: 'center', py: 6 }}>Открытых столов нет</Typography>
+            ) : visible.length === 0 ? (
+                <Typography sx={{ color: '#888', textAlign: 'center', py: 6 }}>
+                    {tables.length && show === 'mine' ? `У официанта ${me} нет открытых столов` : 'Открытых столов нет'}
+                </Typography>
             ) : (
                 <Box sx={{
                     display: 'grid', gap: 1,
                     // Two tables per row on phones; wider screens fit as many as possible
                     gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', sm: 'repeat(auto-fill, minmax(260px, 1fr))' },
                 }}>
-                    {tables.map(t => {
+                    {visible.map(t => {
                         const closed = t.status === 'closed';
                         const pending = pendingCount(t, 'kitchen') + pendingCount(t, 'bar');
                         return (
@@ -82,9 +119,14 @@ const TablesList = () => {
                                 }}
                             >
                                 {/* Single row: name, status; item count and total on wide screens only */}
-                                <Typography noWrap sx={{ fontWeight: 'bold', fontSize: '1.15rem', minWidth: 0 }} title={t.name}>
-                                    {t.name}
-                                </Typography>
+                                <Box sx={{ minWidth: 0 }}>
+                                    <Typography noWrap sx={{ fontWeight: 'bold', fontSize: '1.15rem' }} title={t.name}>
+                                        {t.name}
+                                    </Typography>
+                                    {t.waiter && (
+                                        <Typography noWrap sx={{ color: '#aaa', fontSize: '0.75rem', lineHeight: 1.2 }}>{t.waiter}</Typography>
+                                    )}
+                                </Box>
                                 {closed && <Chip size="small" label="счёт" color="success" />}
                                 {!closed && pending > 0 && (
                                     <Chip size="small" label={`не отпр. ${pending}`} title="Не отправлено на кухню/бар"

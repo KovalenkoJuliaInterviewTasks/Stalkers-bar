@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Box, Button, CircularProgress, IconButton, Typography } from '@mui/material';
+import { Alert, Box, Button, CircularProgress, IconButton, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
 import PrintIcon from '@mui/icons-material/Print';
 import CheckIcon from '@mui/icons-material/Check';
-import { ordersApi, printApi, fetchStationStats, money, plural } from './api';
-import { cardSx } from './styles';
+import { ordersApi, printApi, fetchStationStats, getMyWaiter, money, plural } from './api';
+import { cardSx, toggleSx } from './styles';
 
 const REFRESH_MS = 10000;
 const TITLE = { kitchen: 'Заказы на кухню', bar: 'Заказы на бар' };
@@ -20,6 +20,9 @@ const StationScreen = ({ station }) => {
     const [stats, setStats] = useState(null);
     const [reportBusy, setReportBusy] = useState(false);
     const [notice, setNotice] = useState('');
+    // The waiter chosen on this phone (tables list); "Мои" shows only tickets of their tables
+    const [me] = useState(getMyWaiter);
+    const [show, setShow] = useState(() => (getMyWaiter() ? 'mine' : 'all'));
 
     const load = useCallback(() => {
         // The counters are secondary: if they fail, the tickets are still shown
@@ -77,6 +80,8 @@ const StationScreen = ({ station }) => {
         }
     };
 
+    const visible = (tickets || []).filter(tk => show !== 'mine' || tk.waiter === me);
+
     return (
         <Box>
             <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1, mb: 2 }}>
@@ -86,15 +91,23 @@ const StationScreen = ({ station }) => {
                     Продажи за день
                 </Button>
             </Box>
+            {me && (
+                <ToggleButtonGroup exclusive size="small" value={show} onChange={(e, v) => v && setShow(v)} sx={{ ...toggleSx, mb: 1.5 }}>
+                    <ToggleButton value="mine">Мои</ToggleButton>
+                    <ToggleButton value="all">Все</ToggleButton>
+                </ToggleButtonGroup>
+            )}
             {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
             {notice && <Alert severity="success" onClose={() => setNotice('')} sx={{ mb: 2 }}>{notice}</Alert>}
             {tickets === null ? (
                 <Box sx={{ textAlign: 'center', py: 6 }}><CircularProgress sx={{ color: '#e53935' }} /></Box>
-            ) : tickets.length === 0 ? (
-                <Typography sx={{ color: '#888', textAlign: 'center', py: 6 }}>Новых заказов нет</Typography>
+            ) : visible.length === 0 ? (
+                <Typography sx={{ color: '#888', textAlign: 'center', py: 6 }}>
+                    {tickets.length && show === 'mine' ? `У официанта ${me} новых заказов нет` : 'Новых заказов нет'}
+                </Typography>
             ) : (
                 <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 1.5 }}>
-                    {tickets.map(tk => (
+                    {visible.map(tk => (
                         <Box key={tk._id} sx={{
                             ...cardSx, p: 1.5, display: 'flex', flexDirection: 'column', gap: 1,
                             borderColor: freshIds.has(tk._id) ? '#e53935' : '#3a3a3a',
@@ -108,6 +121,7 @@ const StationScreen = ({ station }) => {
                             <Box sx={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 1 }}>
                                 <Typography sx={{ fontWeight: 'bold', fontSize: '1.3rem', wordBreak: 'break-word' }}>
                                     Стол {tk.tableName}
+                                    {tk.waiter && <Typography component="span" sx={{ color: '#aaa', fontWeight: 'normal', fontSize: '1rem' }}> · {tk.waiter}</Typography>}
                                 </Typography>
                                 <Typography variant="body2" sx={{ color: '#aaa', whiteSpace: 'nowrap' }}>
                                     №{tk.number} · {minutesAgo(tk.createdAt)} мин
@@ -149,7 +163,7 @@ const StationScreen = ({ station }) => {
                     <Typography sx={{ fontWeight: 'bold' }}>
                         Сегодня: {stats.tickets} {plural(stats.tickets, ['заказ', 'заказа', 'заказов'])} · {money(stats.sum)}
                     </Typography>
-                    <Typography sx={{ color: '#aaa' }}>· в работе {tickets?.length ?? 0}</Typography>
+                    <Typography sx={{ color: '#aaa' }}>· в работе {visible.length}</Typography>
                 </Box>
             )}
         </Box>
