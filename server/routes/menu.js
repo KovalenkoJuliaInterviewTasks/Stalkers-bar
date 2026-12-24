@@ -3,8 +3,9 @@ const router = express.Router();
 const MenuSection = require('../models/MenuSection');
 const { buildMenuPdf } = require('../utils/menuPdf');
 
-// GET /pdf?lang=RU|EN|HE&style=design|plain — the whole current menu as an A4 PDF
-// download: 'design' in the site's style, 'plain' as simple tables for staff use.
+// GET /pdf?lang=RU|EN|HE&style=design|plain&paper=A4|A3 — the whole current menu as a PDF
+// download: 'design' in the site's style, 'plain' as simple tables for staff use;
+// A3 is the A4 layout enlarged.
 // Built on every request, so it always matches the menu at that moment.
 // Registered before /:type, otherwise "pdf" would be taken for a menu type.
 router.get('/pdf', async (req, res) => {
@@ -13,7 +14,8 @@ router.get('/pdf', async (req, res) => {
         const byType = {};
         for (const s of sections) (byType[s.type] ||= []).push(s);
         const { doc, fileName } = buildMenuPdf(byType,
-            String(req.query.lang || 'RU').toUpperCase(), String(req.query.style || 'design').toLowerCase());
+            String(req.query.lang || 'RU').toUpperCase(), String(req.query.style || 'design').toLowerCase(),
+            String(req.query.paper || 'A4').toUpperCase());
         res.setHeader('Content-Type', 'application/pdf');
         res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
         res.setHeader('Cache-Control', 'no-store');

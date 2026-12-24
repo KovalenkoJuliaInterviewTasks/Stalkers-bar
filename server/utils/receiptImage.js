@@ -345,15 +345,15 @@ const ticketPng = (table, ticket, paper = '58') => {
     const cancel = Boolean(ticket.cancel);
     // Lines are large so the cook/bartender reads them from a distance; the volume
     // is in the same font as the title. The station name is small.
-    const ITEM = 2;
+    const ITEM = 1.8;
     const rows = ticket.items.map(i => ({
         type: 'row',
         left: [
             [run(i.title, { bold: true, scale: ITEM }), ...(i.cap ? [run(' ', { scale: ITEM }), run(i.cap, { bold: true, scale: ITEM, nowrap: true })] : [])],
             ...(i.ice ? [[run('+ ЛЁД', { scale: ITEM })]] : []),
-            ...(i.comment ? [[run(i.comment, { scale: ITEM * MUTED, italic: true })]] : []),
+            ...(i.comment ? [[run(i.comment, { scale: 1.8, italic: true })]] : []),
         ],
-        right: run(`${cancel ? '− ' : '× '}${i.qty}`, { scale: 2.4, bold: true }),
+        right: run(`${cancel ? '− ' : '× '}${i.qty}`, { scale: 2, bold: true }),
     }));
     const cancelTitle = { type: 'text', align: 'center', runs: [run('ОТМЕНА', { scale: 2.2, bold: true, spacing: 0.12 })] };
     const inner = [
@@ -361,7 +361,7 @@ const ticketPng = (table, ticket, paper = '58') => {
         { type: 'text', align: 'center', runs: [run(STATION_TITLE[ticket.station], { scale: 0.8, bold: true })] },
         { type: 'text', align: 'center', runs: [run(`${cancel ? 'Отмена' : 'Заказ'} №${ticket.number}`)] },
         { type: 'hr' },
-        { type: 'text', runs: [run(`Стол: ${table.name}${waiterOf(table, ticket) ? ` · ${waiterOf(table, ticket)}` : ''}`, { scale: 0.8, bold: true })] },
+        { type: 'text', runs: [run(`Стол: ${table.name}${waiterOf(table, ticket) ? ` · ${waiterOf(table, ticket)}` : ''}`, { scale: 1.2, bold: true })] },
         { type: 'text', runs: [run(formatDate(ticket.createdAt || new Date(), 'RU'), { scale: MUTED })] },
         { type: 'hr' },
         ...rows,

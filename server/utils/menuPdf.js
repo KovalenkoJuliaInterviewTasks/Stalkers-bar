@@ -14,6 +14,8 @@ const bidiFactory = require('bidi-js');
 const bidi = bidiFactory();
 const LANGS = ['RU', 'EN', 'HE'];
 const STYLES = ['design', 'plain'];
+// Paper: A3 is the same layout as A4, enlarged √2 times (exactly A4 → A3), on as many sheets
+const PAPERS = { A4: { size: 'A4', scale: 1 }, A3: { size: 'A3', scale: Math.SQRT2 } };
 
 // DejaVu Sans covers Latin, Cyrillic, Hebrew and the ₪ sign in one font
 const FONT_DIR = path.dirname(require.resolve('dejavu-fonts-ttf/package.json'));
@@ -25,6 +27,12 @@ const FONT_BOLD = path.join(FONT_DIR, 'ttf', 'DejaVuSans-Bold.ttf');
 const ASSETS = path.join(__dirname, '..', 'assets');
 const FONT_WESTERN = path.join(ASSETS, 'fonts', 'Rye-Regular.ttf');
 const FONT_SLAB = path.join(ASSETS, 'fonts', 'KellySlab-Regular.ttf');
+// Item names, descriptions, volumes and prices of the design style: Rubik, a rounder,
+// heavier face that reads better in a dim bar; it has Latin, Cyrillic and Hebrew.
+// Static weights cut from the variable Google Fonts file (OFL-Rubik.txt).
+const FONT_ITEM = path.join(ASSETS, 'fonts', 'Rubik-Medium.ttf');
+const FONT_BODY = path.join(ASSETS, 'fonts', 'Rubik-Regular.ttf');
+const FONT_PRICE = path.join(ASSETS, 'fonts', 'Rubik-SemiBold.ttf');
 // Relative sizes, so headings in different fonts look about the same size
 const HEAD_SCALE = { western: 0.82, slab: 1, bold: 0.78 };
 // Small copies of public/images/logo.png and the site's leather texture
@@ -106,9 +114,22 @@ const variantsOf = (item) => [1, 2, 3]
     .filter(n => hasPrice(item[`cost${n}`]))
     .map(n => ({ cap: String(item[`cap${n}`] || '').replace(/\s+/g, ' ').trim(), cost: item[`cost${n}`] }));
 
-const buildMenuPdf = (sectionsByType, lang = 'RU', style = 'design') => {
-    if (!LANGS.includes(lang)) lang = 'RU';
-    if (!STYLES.includes(style)) style = 'design';
+// Sizes of the item rows (points): row height, name, description, the description's
+// line height and the top of its first line inside the row.
+// BASE is the original size; the design style tries the larger steps, from the largest,
+// and keeps the first one that needs no more pages than BASE (see buildMenuPdf).
+// The current menu fills 4 pages: taller rows add a page, so the steps that fit it
+// keep the 19 pt row and only enlarge the text.
+const BASE_SIZES = { rowH: ROW_H, name: FONT_SIZE, desc: DESC_SIZE, descLine: DESC_LINE_H, descTop: ROW_H - 3 };
+const SIZE_STEPS = [
+    { rowH: 22, name: 12.5, desc: 10, descLine: 12.5, descTop: 19 },
+    { rowH: 19, name: 12, desc: 9.5, descLine: 12, descTop: 17.5 },
+    { rowH: 19, name: 11.5, desc: 9.5, descLine: 11.5, descTop: 17 },
+    { rowH: 19, name: 11, desc: 9, descLine: 11, descTop: 16.5 },
+];
+
+// Draw the menu with the given item row sizes; returns the document and its page count
+const renderMenuPdf = (sectionsByType, lang, style, sizes, paper = 'A4') => {
     const plain = style === 'plain';
     // Section head row: lower in the compact plain style
     const headH = plain ? ROW_H : HEAD_H;
@@ -117,9 +138,15 @@ const buildMenuPdf = (sectionsByType, lang = 'RU', style = 'design') => {
     const v = (s) => toVisual(s, rtl);
 
     const doc = new PDFDocument({
-        size: 'A4', margin: MARGIN,
+        size: PAPERS[paper].size, margin: MARGIN,
         info: { Title: `${CLUB} — ${t.title}`, Author: CLUB },
     });
+    // Everything is laid out in A4 points; on A3 every page is drawn enlarged
+    const { scale } = PAPERS[paper];
+    if (scale !== 1) {
+        doc.scale(scale);
+        doc.on('pageAdded', () => doc.scale(scale));
+    }
     // Images are opened once per document: pdfkit embeds a Buffer again on every
     // doc.image() call, which made the file 4× bigger with a strip on every page.
     const logo = doc.openImage(LOGO);
@@ -128,11 +155,21 @@ const buildMenuPdf = (sectionsByType, lang = 'RU', style = 'design') => {
     doc.registerFont('bold', FONT_BOLD);
     doc.registerFont('slab', FONT_SLAB);
     doc.registerFont('western', FONT_WESTERN);
+    doc.registerFont('item', FONT_ITEM);
+    doc.registerFont('body', FONT_BODY);
+    doc.registerFont('price', FONT_PRICE);
+    // Fonts of the item rows: Rubik in the design style, DejaVu in the plain one
+    const F = plain
+        ? { name: 'regular', desc: 'regular', price: 'bold', soft: COLOR.muted }
+        : { name: 'item', desc: 'body', price: 'price', soft: '#444444' };
+    // Item row sizes: the plain style always uses the base ones
+    const R = plain ? BASE_SIZES : sizes;
+    let pages = 1;
     // fontkit reverses whole strings it detects as Hebrew, which breaks Latin words
     // and numbers inside them. Text is put into visual order by toVisual() instead,
     // so fontkit is told to lay every string out left to right as given.
     const fonts = {};
-    for (const name of ['regular', 'bold', 'slab', 'western']) {
+    for (const name of ['regular', 'bold', 'slab', 'western', 'item', 'body', 'price']) {
         doc.font(name);
         const fk = doc._font.font;
         const layout = fk.layout.bind(fk);
@@ -273,6 +310,7 @@ const buildMenuPdf = (sectionsByType, lang = 'RU', style = 'design') => {
     // groupTitle is defined below; it's only called after the whole setup is done
     const newPage = (repeatGroup = true) => {
         doc.addPage();
+        pages++;
         y = MARGIN;
         if (!plain) strip();
         if (repeatGroup && currentGroup) groupTitle(currentGroup);
@@ -291,7 +329,7 @@ const buildMenuPdf = (sectionsByType, lang = 'RU', style = 'design') => {
     // logical text word by word, and only then each line is put into visual order,
     // so Hebrew lines stay in the right order. Line breaks in the text are kept.
     const wrapLines = (text, width) => {
-        doc.font('regular').fontSize(DESC_SIZE);
+        doc.font(F.desc).fontSize(R.desc);
         const lines = [];
         for (const para of String(text || '').split(/\r?\n/)) {
             const words = para.trim().split(/\s+/).filter(Boolean);
@@ -351,10 +389,10 @@ const buildMenuPdf = (sectionsByType, lang = 'RU', style = 'design') => {
         if (!variant) return;
         const price = `${variant.cost} ₪`;
         const pw = cellText(price, left, right, y, {
-            font: 'bold', color: '#000000', align: 'end', ltr: true,
+            font: F.price, color: '#000000', align: 'end', ltr: true, h: R.rowH,
         });
         if (variant.cap) {
-            const opts = { color: COLOR.muted, align: 'end', size: 9.5, ltr: true };
+            const opts = { font: F.desc, color: F.soft, align: 'end', size: 9.5, ltr: true, h: R.rowH };
             if (rtl) cellText(variant.cap, left + pw + 4, right, y, opts);
             else cellText(variant.cap, left, right - pw - 4, y, opts);
         }
@@ -373,7 +411,7 @@ const buildMenuPdf = (sectionsByType, lang = 'RU', style = 'design') => {
         const rows = items.map(item => {
             // No descriptions in the compact plain style
             const desc = plain ? [] : wrapLines(pick(item, 'desc', lang), nameR - nameL - 2 * PAD);
-            return { item, desc, h: ROW_H + (desc.length ? desc.length * DESC_LINE_H - 1 : 0) };
+            return { item, desc, h: R.rowH + (desc.length ? desc.length * R.descLine - 1 : 0) };
         });
         const height = headH + rows.reduce((sum, r) => sum + r.h, 0);
         return { title: pick(s, 'title', lang), cells, rows, height };
@@ -389,7 +427,7 @@ const buildMenuPdf = (sectionsByType, lang = 'RU', style = 'design') => {
         // A section is never split: if it doesn't fit, it moves to the next page whole.
         // Only a section taller than a whole page is continued on the next one.
         if (y + height > BOTTOM && height <= PAGE_ROOM) newPage();
-        else if (y + headH + ROW_H * 2 > BOTTOM) newPage();
+        else if (y + headH + R.rowH * 2 > BOTTOM) newPage();
         sectionHead(title, cells, false);
         const [nameL, nameR] = cells[0];
         rows.forEach(({ item, desc, h }, idx) => {
@@ -403,13 +441,13 @@ const buildMenuPdf = (sectionsByType, lang = 'RU', style = 'design') => {
                 if (idx % 2) doc.rect(MARGIN, y, CONTENT_W, h).fillColor(COLOR.zebra).fill();
                 doc.moveTo(MARGIN, y + h).lineTo(MARGIN + CONTENT_W, y + h).lineWidth(0.5).strokeColor(COLOR.line).stroke();
             }
-            cellText(pick(item, 'title', lang), nameL, nameR, y);
-            doc.font('regular').fontSize(DESC_SIZE).fillColor(COLOR.muted);
+            cellText(pick(item, 'title', lang), nameL, nameR, y, { font: F.name, color: plain ? COLOR.text : '#000000', size: R.name, h: R.rowH });
+            doc.font(F.desc).fontSize(R.desc).fillColor(F.soft);
             desc.forEach((line, i) => {
                 const vis = v(line);
                 const w = doc.widthOfString(vis);
                 const x = rtl ? nameR - PAD - w : nameL + PAD;
-                doc.text(vis, x, y + ROW_H - 3 + i * DESC_LINE_H, { lineBreak: false });
+                doc.text(vis, x, y + R.descTop + i * R.descLine, { lineBreak: false });
             });
             // Fewer prices than columns: they take the far columns, so a single price
             // lines up with the last price of the multi-price rows
@@ -466,7 +504,24 @@ const buildMenuPdf = (sectionsByType, lang = 'RU', style = 'design') => {
 
     doc.end();
     const kind = plain ? '-plain' : '';
-    return { doc, fileName: `stalkers-menu${kind}-${lang}-${new Date().toISOString().slice(0, 10)}.pdf` };
+    const sheet = paper === 'A4' ? '' : `-${paper}`;
+    return { doc, pages, sizes: R, fileName: `stalkers-menu${kind}${sheet}-${lang}-${new Date().toISOString().slice(0, 10)}.pdf` };
 };
 
-module.exports = { buildMenuPdf, LANGS, STYLES };
+// The menu as an A4 PDF. The design style uses names and descriptions as large as
+// possible (easier to read in a dim bar) without adding pages: the largest size step
+// that fits into as many pages as the base size. Discarded tries are never read.
+const buildMenuPdf = (sectionsByType, lang = 'RU', style = 'design', paper = 'A4') => {
+    if (!LANGS.includes(lang)) lang = 'RU';
+    if (!STYLES.includes(style)) style = 'design';
+    if (!PAPERS[paper]) paper = 'A4';
+    const base = renderMenuPdf(sectionsByType, lang, style, BASE_SIZES, paper);
+    if (style === 'plain') return base;
+    for (const sizes of SIZE_STEPS) {
+        const tried = renderMenuPdf(sectionsByType, lang, style, sizes, paper);
+        if (tried.pages <= base.pages) return tried;
+    }
+    return base;
+};
+
+module.exports = { buildMenuPdf, LANGS, STYLES, PAPERS };

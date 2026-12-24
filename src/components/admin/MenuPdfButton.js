@@ -24,7 +24,7 @@ const today = () => {
 // The file is fetched with JS instead of a plain link: the CRA dev proxy answers
 // browser navigations (Accept: text/html) with index.html, and a fetch also lets us
 // show a spinner while the server wakes up and an error if it fails.
-const MenuPdfButton = ({ variant = 'design', label = 'Меню PDF' }) => {
+const MenuPdfButton = ({ variant = 'design', label = 'Меню PDF', paper = 'A4' }) => {
     const [anchor, setAnchor] = useState(null);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
@@ -33,14 +33,14 @@ const MenuPdfButton = ({ variant = 'design', label = 'Меню PDF' }) => {
         setAnchor(null);
         setLoading(true);
         try {
-            const res = await fetch(menuPdfUrl(code, variant));
+            const res = await fetch(menuPdfUrl(code, variant, paper));
             const type = res.headers.get('Content-Type') || '';
             if (!res.ok || !type.includes('application/pdf')) throw new Error(`HTTP ${res.status}`);
             const blob = await res.blob();
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
-            a.download = `stalkers-menu${variant === 'plain' ? '-plain' : ''}-${code}-${today()}.pdf`;
+            a.download = `stalkers-menu${variant === 'plain' ? '-plain' : ''}${paper === 'A4' ? '' : `-${paper}`}-${code}-${today()}.pdf`;
             document.body.appendChild(a);
             a.click();
             a.remove();

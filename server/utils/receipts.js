@@ -95,8 +95,9 @@ const page = ({ title, lang, paper, body }) => {
   .total td { font-weight: bold; font-size: 1.25em; padding-top: 1.5mm; }
   .note { font-size: .9em; font-style: italic; }
   .station { font-size: .8em; font-weight: bold; }
-  .item td { font-size: 2em; }
-  .item td.num { font-size: 2.4em; font-weight: bold; }
+  .item td { font-size: 1.8em; }
+  .item td.num { font-size: 2em; font-weight: bold; }
+  .item .note { font-size: 1em; } /* comment as large as the item */
   .cancel { border: 1.2mm solid #000; padding: 1.5mm 2mm; }
   .cancel-title { font-size: 2.2em; font-weight: 900; letter-spacing: .12em; text-align: center; line-height: 1.1; }
   @media screen { body { margin: 8px auto; box-shadow: 0 0 0 1px #ccc; padding: 3mm; } }
@@ -172,7 +173,7 @@ const renderTicket = (table, ticket, paper = '58') => {
 <div class="center station">${STATION_TITLE[ticket.station]}</div>
 <div class="center">${cancel ? 'Отмена' : 'Заказ'} №${ticket.number}</div>
 <hr>
-<div class="station">Стол: ${escapeHtml(table.name)}${(ticket.waiter || table.waiter) ? ` · ${escapeHtml(ticket.waiter || table.waiter)}` : ''}</div>
+<div style="font-size: 1.2em"><b>Стол: ${escapeHtml(table.name)}${(ticket.waiter || table.waiter) ? ` · ${escapeHtml(ticket.waiter || table.waiter)}` : ''}</b></div>
 <div class="muted">${escapeHtml(formatDate(ticket.createdAt || new Date(), 'RU'))}</div>
 <hr>
 <table>${rows}</table>
