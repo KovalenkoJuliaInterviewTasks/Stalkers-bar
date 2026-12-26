@@ -191,8 +191,9 @@ const TableOrder = () => {
     };
 
     const changeQty = (line, qty) => {
-        // Going below the sent quantity — ask whether to send a cancellation
-        if (line.station && qty < line.sentQty) {
+        // Going below the sent quantity — ask whether to send a cancellation.
+        // "Не отправлять" lines were never printed: the server just corrects the day sales.
+        if (line.station && !line.noSend && qty < line.sentQty) {
             setCancelAsk({ line, qty });
             return;
         }
@@ -201,7 +202,7 @@ const TableOrder = () => {
     };
 
     const removeLine = (line) => {
-        if (line.station && line.sentQty > 0) setCancelAsk({ line, qty: 0 });
+        if (line.station && !line.noSend && line.sentQty > 0) setCancelAsk({ line, qty: 0 });
         else run(() => ordersApi.removeItem(id, line._id));
     };
 
@@ -267,7 +268,8 @@ const TableOrder = () => {
         title: `Удалить стол «${table.name}»?`,
         text: closed
             ? 'Счёт оплачен — стол, заказ и файл счёта будут удалены.'
-            : 'Счёт ещё не выставлен. Стол и весь заказ будут удалены без возможности восстановления.',
+            : 'Счёт ещё не выставлен. Стол и весь заказ будут удалены без возможности восстановления, '
+              + 'а отправленное на кухню и бар не войдёт в продажи за день.',
         confirmLabel: 'Удалить стол',
         onConfirm: async () => {
             setConfirm(null);
@@ -324,7 +326,13 @@ const TableOrder = () => {
                                 <Typography component="div" sx={{ fontWeight: 'bold', fontSize: '0.95rem', lineHeight: 1.3 }}>
                                     {line.titleRu}{line.cap && <span style={{ color: '#aaa', fontWeight: 'normal' }}> {line.cap}</span>}
                                     {line.ice && <Chip size="small" label="ЛЁД" sx={{ ...tinyChipSx, ml: 0.5, backgroundColor: '#1565c0' }} />}
-                                    {line.station && (
+                                    {line.noSend ? (
+                                        <Chip
+                                            size="small" title="Отдано без отправки на кухню/бар, входит в продажи"
+                                            label={`${STATION_SHORT[line.station]}: без отправки`}
+                                            sx={{ ...tinyChipSx, ml: 0.5, backgroundColor: '#455a64' }}
+                                        />
+                                    ) : line.station && (
                                         <Chip
                                             size="small"
                                             title={line.sentQty >= line.qty ? 'Отправлено' : 'Не отправлено'}
@@ -431,18 +439,21 @@ const TableOrder = () => {
                         <Box key={tk._id} sx={{ display: 'flex', alignItems: 'flex-start', gap: 1, py: 0.75, borderTop: '1px solid #333' }}>
                             <Box sx={{ flexGrow: 1 }}>
                                 <Typography variant="body2" sx={{ color: '#aaa' }}>
-                                    {tk.cancel && <b style={{ color: '#ff5252' }}>ОТМЕНА · </b>}
-                                    {STATION_LABEL[tk.station]} · №{tk.number} · {formatTime(tk.createdAt)}
-                                    {tk.done && ' · готово'}
+                                    {tk.cancel && <b style={{ color: '#ff5252' }}>{tk.silent ? 'УБРАНО' : 'ОТМЕНА'} · </b>}
+                                    {STATION_LABEL[tk.station]} · {tk.silent ? 'без отправки' : `№${tk.number}`} · {formatTime(tk.createdAt)}
+                                    {tk.done && !tk.silent && ' · готово'}
                                 </Typography>
                                 <Typography variant="body2" sx={tk.cancel ? { color: '#ff8a80' } : undefined}>
                                     {tk.items.map(i => `${i.title}${i.cap ? ` ${i.cap}` : ''}${i.ice ? ' +лёд' : ''} ${tk.cancel ? '−' : '×'} ${i.qty}`).join(', ')}
                                 </Typography>
                             </Box>
-                            <IconButton size="small" sx={{ color: '#aaa' }} aria-label="Напечатать ещё раз" title="Напечатать ещё раз"
-                                        onClick={() => reprintTicket(tk)}>
-                                <PrintIcon fontSize="small" />
-                            </IconButton>
+                            {/* Silent records of "Не отправлять" lines have nothing to print */}
+                            {!tk.silent && (
+                                <IconButton size="small" sx={{ color: '#aaa' }} aria-label="Напечатать ещё раз" title="Напечатать ещё раз"
+                                            onClick={() => reprintTicket(tk)}>
+                                    <PrintIcon fontSize="small" />
+                                </IconButton>
+                            )}
                         </Box>
                     ))}
                 </Box>

@@ -75,11 +75,13 @@ const addPaidTable = async (table) => {
 // Count a ticket sent to the kitchen/bar in the current day: the counters on the
 // kitchen/bar screens and the per-item sales for the day report. A cancellation
 // subtracts its units.
-const addStationTicket = async (ticket) => {
-    const sign = ticket.cancel ? -1 : 1;
+// undo: true takes a ticket back out (a table deleted without payment).
+// Silent tickets ("Не отправлять" lines) count in the sums but not as orders.
+const addStationTicket = async (ticket, { undo = false } = {}) => {
+    const sign = (ticket.cancel ? -1 : 1) * (undo ? -1 : 1);
     const sum = ticket.items.reduce((s, i) => s + (i.price || 0) * i.qty, 0) * sign;
     const day = await incOpenDay({
-        [`stations.${ticket.station}.tickets`]: 1,
+        [`stations.${ticket.station}.tickets`]: ticket.silent ? 0 : (undo ? -1 : 1),
         [`stations.${ticket.station}.sum`]: round(sum),
     });
     const ops = ticket.items.map(i => ({
@@ -91,6 +93,17 @@ const addStationTicket = async (ticket) => {
     }));
     if (ops.length) await StationSale.bulkWrite(ops, { ordered: false });
     return day;
+};
+
+// A table deleted without payment: its kitchen/bar tickets (orders and cancellations)
+// are taken back out of the current day. Tickets sent before the last «Закрыть день»
+// belong to a closed day and stay there.
+const removeStationTickets = async (table) => {
+    const lastClosed = await SalesDay.findOne({ status: 'closed' }, 'closedAt').sort({ closedAt: -1 }).lean();
+    const since = lastClosed?.closedAt || new Date(0);
+    const tickets = (table.tickets || []).filter(tk => tk.createdAt && tk.createdAt > since);
+    for (const ticket of tickets) await addStationTicket(ticket, { undo: true });
+    return tickets.length;
 };
 
 // Sales of one station for the day report: items sent minus cancelled, sorted by title.
@@ -217,5 +230,6 @@ router.post('/close-day', async (req, res) => {
 module.exports = router;
 module.exports.addPaidTable = addPaidTable;
 module.exports.addStationTicket = addStationTicket;
+module.exports.removeStationTickets = removeStationTickets;
 module.exports.stationReport = stationReport;
 module.exports.openDayId = openDayId;

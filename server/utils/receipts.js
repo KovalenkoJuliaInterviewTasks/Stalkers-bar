@@ -137,7 +137,8 @@ const renderBill = (table, lang = 'RU', paper = '58') => {
   <td class="num"><bdi>${money(g.qty * g.price)}</bdi></td>
 </tr>`).join('');
 
-    const body = `${LOGO_SRC ? `
+    // The whole bill is bold: thin regular text prints too pale on thermal paper
+    const body = `<div style="font-weight: bold">${LOGO_SRC ? `
 <img class="logo small" src="${LOGO_SRC}" alt="Stalkers Social Club">` : ''}
 <h1>Stalkers Social Club</h1>
 <div class="center muted">${escapeHtml(t.address)}<br>054-557-4713</div>
@@ -152,7 +153,8 @@ const renderBill = (table, lang = 'RU', paper = '58') => {
 </table>
 <div class="center"><b>${escapeHtml(t.noService)}</b></div>
 <hr>
-<div class="center">${escapeHtml(t.thanks)}</div>`;
+<div class="center">${escapeHtml(t.thanks)}</div>
+</div>`;
 
     return page({ title: `${t.bill} — ${table.name}`, lang, paper, body });
 };
@@ -217,9 +219,7 @@ const renderReport = (station, report, printedAt, paper = '80') => {
   <td class="num">${r.qty}</td>
   <td class="num">${money(r.sum)}</td>
 </tr>`).join('');
-    // The whole report is 1.5 times smaller than other receipts
-    const body = `<div style="font-size: 66.7%">
-<div class="center"><b>${REPORT_TITLE[station]}</b></div>
+    const body = `<div class="center"><b>${REPORT_TITLE[station]}</b></div>
 <div class="center muted">Напечатано: ${escapeHtml(formatDate(printedAt, 'RU'))}</div>
 <hr>
 <table>
@@ -228,8 +228,7 @@ const renderReport = (station, report, printedAt, paper = '80') => {
   <tr><td colspan="4"><hr></td></tr>
   <tr class="total"><td>Итого</td><td></td><td class="num">${report.qty}</td><td class="num">${money(report.total)}</td></tr>
 </table>
-<hr>
-</div>`;
+<hr>`;
     return page({ title: `Продажи за день — ${REPORT_TITLE[station]}`, lang: 'RU', paper, body });
 };
 

@@ -26,8 +26,16 @@ const variantsOf = (item) => [1, 2, 3]
     .filter(n => hasPrice(item[`cost${n}`]))
     .map(n => ({ n, cap: item[`cap${n}`] || '', cost: item[`cost${n}`] }));
 
-const emptyConfig = { variant: 1, ice: false, qty: 1, comment: '' };
-const emptyCustom = { title: '', price: '', qty: 1, comment: '' };
+const emptyConfig = { variant: 1, ice: false, qty: 1, comment: '', noSend: false };
+const emptyCustom = { title: '', price: '', qty: 1, comment: '', noSend: false };
+
+// "Не отправлять": the waiter serves it without the kitchen/bar; it still counts in their day sales
+const NoSendCheckbox = ({ checked, onChange }) => (
+    <FormControlLabel
+        control={<Checkbox sx={checkboxSx} checked={checked} onChange={e => onChange(e.target.checked)} />}
+        label="Не отправлять (уже отдано)"
+    />
+);
 
 const MenuItemRow = ({ item, isBar, selected, onSelect, onAdd, busy }) => {
     const variants = variantsOf(item);
@@ -78,6 +86,7 @@ const MenuItemRow = ({ item, isBar, selected, onSelect, onAdd, busy }) => {
                         inputProps={{ maxLength: 300 }}
                         onChange={e => setCfg(c => ({ ...c, comment: e.target.value }))}
                     />
+                    <NoSendCheckbox checked={cfg.noSend} onChange={noSend => setCfg(c => ({ ...c, noSend }))} />
                     <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1 }}>
                         <QtyStepper value={cfg.qty} onChange={qty => setCfg(c => ({ ...c, qty }))} />
                         <Button variant="contained" sx={primaryBtnSx} disabled={busy}
@@ -103,6 +112,7 @@ const CustomItemForm = ({ onAdd, busy }) => {
             price: Number(form.price),
             qty: form.qty,
             comment: form.comment,
+            noSend: form.noSend,
         });
         if (ok) setForm(emptyCustom);
     };
@@ -115,7 +125,10 @@ const CustomItemForm = ({ onAdd, busy }) => {
                        inputProps={{ min: 0, step: '0.5', inputMode: 'decimal' }} />
             <TextField label="Комментарий" value={form.comment} onChange={set('comment')} sx={fieldSx}
                        inputProps={{ maxLength: 300 }} />
-            <Typography variant="body2" sx={{ color: '#aaa' }}>Позиция будет отправлена на бар</Typography>
+            <NoSendCheckbox checked={form.noSend} onChange={noSend => setForm(f => ({ ...f, noSend }))} />
+            <Typography variant="body2" sx={{ color: '#aaa' }}>
+                {form.noSend ? 'Позиция не печатается, но войдёт в продажи бара' : 'Позиция будет отправлена на бар'}
+            </Typography>
             <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <QtyStepper value={form.qty} onChange={qty => setForm(f => ({ ...f, qty }))} />
                 <Button variant="contained" sx={primaryBtnSx} disabled={busy || !valid} onClick={submit}>

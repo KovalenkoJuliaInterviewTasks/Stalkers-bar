@@ -105,15 +105,16 @@ const CONTENT = 1.164;
 
 const run = (text, opts = {}) => ({ text: String(text ?? ''), scale: 1, ...opts });
 
-// fontScale shrinks or enlarges all text of the receipt at once
-const renderBlocks = async (blocks, { paper = '58', rtl = false, fontScale = 1 } = {}) => {
+// fontScale shrinks or enlarges all text of the receipt at once;
+// allBold draws every run in the bold face
+const renderBlocks = async (blocks, { paper = '58', rtl = false, fontScale = 1, allBold = false } = {}) => {
     const p = PAPER[paper] || PAPER['58'];
     const base = p.font * fontScale;
     const W = p.width;
     const logo = await getLogo();
     const measure = createCanvas(1, 1).getContext('2d');
 
-    const fontOf = (r) => `${base * r.scale}px ${r.bold ? 'ReceiptSansBold' : r.italic ? 'ReceiptSansItalic' : 'ReceiptSans'}`;
+    const fontOf = (r) => `${base * r.scale}px ${r.bold || allBold ? 'ReceiptSansBold' : r.italic ? 'ReceiptSansItalic' : 'ReceiptSans'}`;
     const widthOf = (ctx, r, text = r.text) => {
         ctx.font = fontOf(r);
         ctx.letterSpacing = r.spacing ? `${r.spacing * base * r.scale}px` : '0px';
@@ -333,7 +334,7 @@ const billPng = (table, lang = 'RU', paper = '58') => {
         { type: 'text', align: 'center', runs: [run(t.noService, { bold: true })] },
         { type: 'hr' },
         { type: 'text', align: 'center', runs: [run(t.thanks)] },
-    ], { paper, rtl: lang === 'HE' });
+    ], { paper, rtl: lang === 'HE', allBold: true }); // thin regular text prints too pale for guests
 };
 
 // Kitchen/bar tickets are always in Russian. A cancellation is in a thick frame
@@ -421,7 +422,7 @@ const reportPng = (station, report, printedAt, paper = '80') => {
             ],
         },
         { type: 'hr' },
-    ], { paper, fontScale: 1 / 1.5 }); // the whole report is 1.5 times smaller than other receipts
+    ], { paper });
 };
 
 module.exports = { billPng, ticketPng, testPng, reportPng };

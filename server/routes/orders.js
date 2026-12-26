@@ -8,7 +8,7 @@ const MenuSection = require('../models/MenuSection');
 const PrintJob = require('../models/PrintJob');
 const { renderBill, renderTicket, tableTotal, PAPER } = require('../utils/receipts');
 const { enqueueTicket, enqueueBill, paperForRole } = require('../utils/printQueue');
-const { addPaidTable, addStationTicket } = require('./sales');
+const { addPaidTable, addStationTicket, removeStationTickets } = require('./sales');
 
 const BILLS_DIR = path.join(__dirname, '..', 'bills');
 const LANGS = ['RU', 'EN', 'HE'];
@@ -146,6 +146,8 @@ router.patch('/:id', handle(async (req, res) => {
 
 // DELETE /:id — delete a table together with its bill file. If the bill was issued
 // (table closed), it counts as paid and is added to the current day's sales.
+// An open table is deleted without payment: what it sent to the kitchen/bar is
+// taken back out of the day's kitchen/bar sales.
 router.delete('/:id', handle(async (req, res) => {
     // Deletion is atomic: even with two simultaneous clicks the sum is counted once
     const table = await Table.findByIdAndDelete(req.params.id);
@@ -155,6 +157,12 @@ router.delete('/:id', handle(async (req, res) => {
             await addPaidTable(table);
         } catch (err) {
             console.error(`Не удалось добавить стол «${table.name}» (${table.total} ₪) в продажи:`, err);
+        }
+    } else {
+        try {
+            await removeStationTickets(table);
+        } catch (err) {
+            console.error(`Не удалось убрать заказы стола «${table.name}» из продаж кухни и бара:`, err);
         }
     }
     await removeBillFile(table);
@@ -174,14 +182,17 @@ const isSameLine = (a, b) => a.sectionType === b.sectionType
     && (a.cap || '') === (b.cap || '')
     && a.price === b.price
     && Boolean(a.ice) === Boolean(b.ice)
+    && Boolean(a.noSend) === Boolean(b.noSend)
     && normText(a.comment) === normText(b.comment);
 
 // POST /:id/items — add a line.
-// From the menu: { menuItemId, variant: 1|2|3, qty, ice, comment }
-// Not from the menu: { custom: true, title, price, qty, comment } — always sent to the bar
+// From the menu: { menuItemId, variant: 1|2|3, qty, ice, comment, noSend }
+// Not from the menu: { custom: true, title, price, qty, comment, noSend } — always sent to the bar
+// noSend: true — served without the kitchen/bar: not printed, counted in the day sales at once
 router.post('/:id/items', handle(async (req, res) => {
     const body = req.body;
     const qty = parseQty(body.qty ?? 1);
+    const noSend = Boolean(body.noSend);
     let line;
 
     if (body.custom) {
@@ -214,23 +225,45 @@ router.post('/:id/items', handle(async (req, res) => {
         };
     }
 
-    const { table } = await mutate(req.params.id, (t) => {
+    line.noSend = noSend;
+    line.sentQty = noSend ? qty : 0;
+
+    const { table, result: silentId } = await mutate(req.params.id, (t) => {
         // The same item with the same variant, ice and comment only increases the quantity.
         // Units added this way are not sent yet, so the next send carries just them.
         const same = t.items.find(l => isSameLine(l, line));
         if (!same) {
             t.items.push(line);
-            return;
+        } else {
+            if (same.qty + line.qty > 999) throw new HttpError(400, 'Количество должно быть целым числом от 1 до 999');
+            same.qty += line.qty;
+            if (noSend) same.sentQty += line.qty;
         }
-        if (same.qty + line.qty > 999) throw new HttpError(400, 'Количество должно быть целым числом от 1 до 999');
-        same.qty += line.qty;
+        return noSend ? pushSilentTicket(t, line, qty, false) : null;
     });
+    await countSilent(table, silentId);
     res.status(201).json(table);
 }));
 
+// Silent ticket for a "Не отправлять" line: not printed, only counted in the day
+// sales (cancel: true subtracts units). Returns its _id.
+const pushSilentTicket = (t, line, qty, cancel) => {
+    t.tickets.push({
+        station: line.station, number: 0, cancel, silent: true, done: true, waiter: t.waiter,
+        items: [{
+            title: line.titleRu || line.titleEn || line.titleHe,
+            cap: line.cap, qty, price: line.price, ice: line.ice, comment: line.comment,
+        }],
+    });
+    return t.tickets[t.tickets.length - 1]._id;
+};
+
+// Station tickets are numbered per table without the silent ones
+const nextNumber = (t, station) => t.tickets.filter(tk => tk.station === station && !tk.silent).length + 1;
+
 // Cancellation ticket for units already sent to the kitchen/bar. Returns its _id.
 const pushCancelTicket = (t, line, qty) => {
-    const number = t.tickets.filter(tk => tk.station === line.station).length + 1;
+    const number = nextNumber(t, line.station);
     t.tickets.push({
         station: line.station, number, cancel: true, waiter: t.waiter,
         items: [{
@@ -258,41 +291,55 @@ const enqueueCancel = async (table, ticketId) => {
     await enqueueTicket(table, ticket);
 };
 
+// A silent ticket is only counted, never printed
+const countSilent = async (table, ticketId) => {
+    if (ticketId) await countTicket(table.tickets.id(ticketId));
+};
+
 // PATCH /:id/items/:lineId — change { qty?, comment?, ice?, cancelSent? }.
 // If qty drops below the sent quantity, the extra units are treated as removed;
 // with cancelSent: true a cancellation is sent to the kitchen/bar.
+// A "Не отправлять" line just follows its quantity in the day sales, without printing.
 router.patch('/:id/items/:lineId', handle(async (req, res) => {
     const { qty, comment, ice, cancelSent } = req.body;
-    const { table, result: cancelId } = await mutate(req.params.id, (t) => {
+    const { table, result } = await mutate(req.params.id, (t) => {
         const line = t.items.id(req.params.lineId);
         if (!line) throw new HttpError(404, 'Позиция не найдена');
         if (comment !== undefined) line.comment = cleanText(comment);
         if (ice !== undefined) line.ice = line.sectionType === 'bar' && Boolean(ice);
-        if (qty === undefined) return null;
+        if (qty === undefined) return {};
         line.qty = parseQty(qty);
-        if (line.sentQty <= line.qty) return null;
+        if (line.noSend) {
+            const diff = line.qty - line.sentQty;
+            line.sentQty = line.qty;
+            return { silentId: diff ? pushSilentTicket(t, line, Math.abs(diff), diff < 0) : null };
+        }
+        if (line.sentQty <= line.qty) return {};
         const removed = line.sentQty - line.qty;
         line.sentQty = line.qty;
-        return cancelSent && line.station ? pushCancelTicket(t, line, removed) : null;
+        return { cancelId: cancelSent && line.station ? pushCancelTicket(t, line, removed) : null };
     });
-    await enqueueCancel(table, cancelId);
+    await countSilent(table, result.silentId);
+    await enqueueCancel(table, result.cancelId);
     res.json(table);
 }));
 
 // DELETE /:id/items/:lineId?cancel=1 — remove a line; with cancel=1 a cancellation
-// of the already sent units is sent to the kitchen/bar.
+// of the already sent units is sent to the kitchen/bar. A "Не отправлять" line is
+// taken out of the day sales without printing.
 router.delete('/:id/items/:lineId', handle(async (req, res) => {
     const withCancel = req.query.cancel === '1';
-    const { table, result: cancelId } = await mutate(req.params.id, (t) => {
+    const { table, result } = await mutate(req.params.id, (t) => {
         const line = t.items.id(req.params.lineId);
         if (!line) throw new HttpError(404, 'Позиция не найдена');
-        const ticketId = withCancel && line.station && line.sentQty > 0
-            ? pushCancelTicket(t, line, line.sentQty)
-            : null;
+        let ids = {};
+        if (line.noSend && line.sentQty > 0) ids = { silentId: pushSilentTicket(t, line, line.sentQty, true) };
+        else if (withCancel && line.station && line.sentQty > 0) ids = { cancelId: pushCancelTicket(t, line, line.sentQty) };
         line.deleteOne();
-        return ticketId;
+        return ids;
     });
-    await enqueueCancel(table, cancelId);
+    await countSilent(table, result.silentId);
+    await enqueueCancel(table, result.cancelId);
     res.json(table);
 }));
 
@@ -368,7 +415,7 @@ router.post('/:id/send', handle(async (req, res) => {
     const { table, result: ticketId } = await mutate(req.params.id, (t) => {
         const lines = t.items.filter(l => l.station === station && l.qty > l.sentQty);
         if (!lines.length) throw new HttpError(400, 'Нет новых позиций для отправки');
-        const number = t.tickets.filter(tk => tk.station === station).length + 1;
+        const number = nextNumber(t, station);
         t.tickets.push({
             station, number, waiter: t.waiter,
             items: lines.map(l => ({
@@ -400,6 +447,7 @@ router.post('/:id/tickets/:ticketId/print', handle(async (req, res) => {
     const table = await Table.findById(req.params.id);
     const ticket = table?.tickets.id(req.params.ticketId);
     if (!ticket) throw new HttpError(404, 'Заказ не найден');
+    if (ticket.silent) throw new HttpError(400, 'Эта позиция без отправки — печатать нечего');
     await enqueueTicket(table, ticket);
     res.status(201).json({ ok: true });
 }));

@@ -13,6 +13,9 @@ const orderLineSchema = new mongoose.Schema({
     price: { type: Number, required: true, min: 0 },
     qty: { type: Number, required: true, min: 1 },
     sentQty: { type: Number, default: 0, min: 0 }, // how many units were already sent to the kitchen/bar
+    // true — the waiter served it without the kitchen/bar ("Не отправлять"): never printed,
+    // but still counted in the kitchen/bar day sales (sentQty always equals qty)
+    noSend: { type: Boolean, default: false },
     ice: { type: Boolean, default: false },
     comment: { type: String, default: '' },
 }, { timestamps: { createdAt: true, updatedAt: false } });
@@ -34,6 +37,9 @@ const ticketSchema = new mongoose.Schema({
     waiter: { type: String, default: '' }, // the table's waiter when the ticket was sent; printed next to the table
     items: [ticketLineSchema],
     done: { type: Boolean, default: false },
+    // true — not printed and not shown on the kitchen/bar screen: only records units of
+    // "Не отправлять" lines for the day sales; number is 0 and not part of the sequence
+    silent: { type: Boolean, default: false },
 }, { timestamps: { createdAt: true, updatedAt: false } });
 
 const tableSchema = new mongoose.Schema({
